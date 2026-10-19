@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>童話國度</title>
+<style>
+/* ===== 色彩變數：三場景色調 ===== */
+:root{
+  --c-primary:#ff6f9c; --c-primary2:#56c2f0; --c-primary3:#ffe066;
+  --c-bg:#fdf6ec; --c-panel:#fffaf2; --c-text:#4a3328; --c-dim:#9b8577;
+  --c-line:#e4d3c0; --c-accent:#ff6f9c; --c-glow:#ffd34d;
+  --vignette:0; --noise:0; --radius:14px;
+  --serif:Georgia,'Noto Serif TC','Songti TC','SimSun',serif;
+  --sans:-apple-system,'Segoe UI','Noto Sans TC','Microsoft JhengHei',sans-serif;
+}
+body.scene-park{
+  --c-primary:#9aa35b; --c-primary2:#6b5b8a; --c-primary3:#b9a84e;
+  --c-bg:#242b33; --c-panel:#2c343d; --c-text:#e8dfa8; --c-dim:#8b8a72;
+  --c-line:#424d58; --c-accent:#b9a84e; --c-glow:#c9b85a;
+  --vignette:.55; --noise:.045; --radius:8px;
+}
+body.scene-forest{
+  --c-primary:#2f4038; --c-primary2:#3c4a42; --c-primary3:#5d6b60;
+  --c-bg:#0a0c0b; --c-panel:#121614; --c-text:#d8dcd8; --c-dim:#6f7872;
+  --c-line:#263029; --c-accent:#aab3ac; --c-glow:#dfe5e0;
+  --vignette:.8; --noise:.02; --radius:3px;
+}
+body.scene-dark{ --c-bg:#000; --c-panel:#000; --c-text:#c9cfc9; --vignette:1; }
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--c-bg); color:var(--c-text); font-family:var(--sans);
+  transition:background-color 1.2s ease,color 1.2s ease;
+  overflow:hidden; line-height:1.7;
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:960px;margin:0 auto}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:40;
+  background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.85) 100%);
+  opacity:var(--vignette);transition:opacity 1.2s ease}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:58;
+  transition:opacity .4s ease}
+#fade.on{opacity:1}
+
+/* ===== 狀態列 ===== */
+/* 狀態列與物品欄的層級高於謎題覆蓋層：解謎時仍可查看線索、使用解答出口 */
+#statusbar{flex:0 0 auto;min-height:48px;display:flex;align-items:center;gap:10px;
+  padding:0 14px;border-bottom:1px solid var(--c-line);font-size:14px;
+  transition:border-color 1.2s ease,background-color 1.2s ease;
+  position:relative;z-index:55;background:var(--c-bg)}
+#sceneName{color:var(--c-dim);letter-spacing:.08em}
+#sbRight{margin-left:auto;display:flex;align-items:center;gap:10px}
+#charName{font-family:var(--serif);font-size:16px;letter-spacing:.1em}
+.iconbtn{background:none;border:1px solid var(--c-line);color:var(--c-text);
+  width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:15px;
+  display:grid;place-items:center;transition:background .2s,border-color .2s}
+.iconbtn:hover{background:rgba(255,255,255,.08)}
+#hintBtn{display:none;border-color:var(--c-accent);color:var(--c-accent);
+  font-weight:700;animation:breathe 2.4s ease-in-out infinite}
+#hintBtn.on{display:grid}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+
+/* ===== 場景區 ===== */
+#stage{flex:1 1 auto;position:relative;min-height:0;display:grid;place-items:center;
+  padding:8px 12px}
+#stage svg{width:100%;height:100%;max-height:100%;display:block;transition:filter 2.6s ease}
+/* 旋轉木馬放進人偶後，村莊褪掉飽和度 */
+body.faded #stage svg{filter:saturate(.3) brightness(.96)}
+.hot{cursor:pointer}
+.hot>*{transition:filter .25s}
+.hot:hover>*{filter:brightness(1.25) drop-shadow(0 0 6px var(--c-glow))}
+.hot.pulse>*{animation:hotpulse 3s ease-in-out infinite}
+@keyframes hotpulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+.bob{animation:bob 3.4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+/* ===== 敘事區 ===== */
+#narration{flex:0 0 auto;min-height:120px;max-height:34vh;overflow-y:auto;
+  padding:14px 18px;border-top:1px solid var(--c-line);font-family:var(--serif);
+  font-size:16px;cursor:pointer;transition:border-color 1.2s ease}
+#narration .hintline{color:var(--c-dim);font-size:13px;font-family:var(--sans);
+  margin-top:8px;letter-spacing:.05em}
+.caret:after{content:'▍';opacity:.6;animation:blink 1s steps(1) infinite}
+@keyframes blink{0%,49%{opacity:.6}50%,100%{opacity:0}}
+
+/* ===== 物品欄 ===== */
+#inv{flex:0 0 auto;border-top:1px solid var(--c-line);background:var(--c-panel);
+  transition:border-color 1.2s ease,background-color 1.2s ease;
+  position:relative;z-index:55}
+#invTabs{display:flex;align-items:stretch}
+#invTabs button{flex:1;background:none;border:none;border-right:1px solid var(--c-line);
+  color:var(--c-dim);padding:10px 4px;font-size:13px;cursor:pointer;font-family:var(--sans)}
+#invTabs button:last-child{border-right:none}
+#invTabs button.sel{color:var(--c-text);background:rgba(255,255,255,.06);font-weight:600}
+#invBody{max-height:26vh;overflow-y:auto;padding:12px 14px;display:none}
+#invBody.open{display:block}
+.chip{display:inline-block;border:1px solid var(--c-line);border-radius:var(--radius);
+  padding:6px 11px;margin:0 6px 6px 0;font-size:13px;cursor:pointer;background:var(--c-bg)}
+.chip:hover{border-color:var(--c-accent)}
+.clue{border-left:2px solid var(--c-line);padding:4px 0 4px 10px;margin-bottom:10px;
+  font-size:13.5px}
+.clue b{display:block;color:var(--c-dim);font-weight:600;font-size:12px;margin-bottom:2px}
+.nnote{font-size:13px;color:var(--c-dim)}
+
+/* ===== 覆蓋層 ===== */
+.ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);
+  display:none;place-items:center;padding:16px;overflow-y:auto}
+.ov.on{display:grid}
+.card{background:var(--c-panel);border:1px solid var(--c-line);border-radius:var(--radius);
+  padding:22px;max-width:620px;width:100%;max-height:92vh;overflow-y:auto}
+.card h2{font-family:var(--serif);font-size:19px;font-weight:600;margin-bottom:6px;
+  letter-spacing:.05em}
+.card p.sub{color:var(--c-dim);font-size:13.5px;margin-bottom:16px}
+.btn{background:none;border:1px solid var(--c-line);color:var(--c-text);
+  padding:9px 18px;border-radius:var(--radius);cursor:pointer;font-size:14px;
+  font-family:var(--sans);transition:background .2s,border-color .2s}
+.btn:hover{background:rgba(255,255,255,.08);border-color:var(--c-accent)}
+.btn.primary{border-color:var(--c-accent);color:var(--c-accent)}
+.btn:disabled{opacity:.35;cursor:default}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+/* ===== 標題 / 角色選擇 ===== */
+#title{position:fixed;inset:0;z-index:70;background:var(--c-bg);display:grid;
+  place-items:center;padding:24px;text-align:center}
+#title h1{font-family:var(--serif);font-size:clamp(30px,8vw,52px);letter-spacing:.2em;
+  font-weight:400;margin-bottom:10px}
+#title .tag{color:var(--c-dim);font-size:14px;letter-spacing:.1em;margin-bottom:28px}
+#warn{max-width:420px;margin:0 auto 28px;font-size:13px;color:var(--c-dim);
+  border:1px solid var(--c-line);border-radius:var(--radius);padding:12px 14px;
+  text-align:left;line-height:1.8}
+.nosave{max-width:420px;margin:-14px auto 24px;font-size:12px;color:var(--c-dim);
+  opacity:.75;letter-spacing:.04em}
+.charGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:12px;margin-top:8px}
+.charCard{border:1px solid var(--c-line);border-radius:var(--radius);padding:16px 12px;
+  cursor:pointer;background:var(--c-panel);text-align:center;transition:border-color .2s,transform .2s}
+.charCard:hover{border-color:var(--c-accent);transform:translateY(-2px)}
+.charCard .fn{font-family:var(--serif);font-size:24px;letter-spacing:.1em}
+.charCard .an{color:var(--c-dim);font-size:12.5px;margin-top:6px}
+.charCard .done{color:var(--c-accent);font-size:11px;margin-top:6px}
+
+/* ===== 排序 / 接線 / 選字 共用 ===== */
+.slotRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.slot{width:70px;height:78px;border:1px dashed var(--c-line);border-radius:var(--radius);
+  display:grid;place-items:center;font-size:12px;color:var(--c-dim);background:var(--c-bg)}
+.slot.over{border-color:var(--c-accent);background:rgba(255,255,255,.07)}
+.slot.right{border-style:solid;border-color:var(--c-glow)}
+.tile{width:70px;height:78px;border:1px solid var(--c-line);border-radius:var(--radius);
+  background:var(--c-bg);display:grid;place-items:center;cursor:grab;user-select:none;
+  font-size:12px;text-align:center;padding:4px}
+.tile.sel{border-color:var(--c-accent);box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.tile.wide{width:auto;min-width:96px;height:auto;min-height:56px;padding:10px 12px;font-size:13px}
+.tile .em{font-size:26px;display:block}
+.ansmark{position:absolute;top:2px;left:4px;font-size:11px;color:var(--c-glow);font-weight:700}
+.slip{border:1px solid var(--c-line);border-radius:4px;background:var(--c-bg);
+  padding:10px 8px;font-size:12.5px;cursor:grab;user-select:none;display:flex;
+  align-items:center;gap:6px;position:relative}
+.slip.sel{border-color:var(--c-accent)}
+.slipCol{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.edge{flex:0 0 26px;height:30px}
+.slipTxt{flex:1 1 auto}
+/* 紙片拼圖：可在板上自由拖曳，凹凸吻合才卡得住 */
+#slipBoard{position:relative;height:500px;border:1px solid var(--c-line);
+  border-radius:var(--radius);background:var(--c-bg);overflow:hidden;
+  touch-action:none;margin:12px 0}
+/* 只有紙片本身的形狀可以抓：上下留白是透明的，不該擋住別張 */
+.piece{position:absolute;touch-action:none;user-select:none;pointer-events:none}
+.piece svg path{pointer-events:auto;cursor:grab}
+.piece.drag svg path{cursor:grabbing}
+#slipBoard.done .piece svg path{cursor:default}
+#slipBoard.done .piece{transition:left .35s ease,top .35s ease}
+.piece.drag{cursor:grabbing;z-index:30}
+.piece.drag .pshape{filter:drop-shadow(0 7px 14px rgba(0,0,0,.5))}
+.piece.nope .pshape{animation:nope .4s ease}
+.card.shake{animation:cardshake .45s ease}
+@keyframes cardshake{0%,100%{transform:translateX(0)}15%{transform:translateX(-12px)}
+  35%{transform:translateX(10px)}55%{transform:translateX(-8px)}75%{transform:translateX(5px)}}
+@keyframes nope{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.piece svg{display:block;overflow:visible}
+.piece .ptext{position:absolute;font-size:12.5px;line-height:1.55;
+  color:var(--c-text);overflow:hidden;pointer-events:none}
+.piece .pnum{position:absolute;font-weight:700;font-size:13px;
+  color:var(--c-glow);pointer-events:none}
+.joint{height:10px;display:grid;place-items:center}
+.joint span{display:block;width:70%;height:2px;background:var(--c-line)}
+.joint.ok span{background:var(--c-glow)}
+.joint.bad span{background:#c0392b;animation:flick .5s steps(1) 3}
+@keyframes flick{0%,100%{opacity:1}50%{opacity:.2}}
+#wordField{position:relative;height:210px;border:1px solid var(--c-line);
+  border-radius:var(--radius);overflow:hidden;background:var(--c-bg);margin:14px 0}
+.word{position:absolute;font-family:var(--serif);font-size:25px;cursor:pointer;
+  padding:3px 7px;border-radius:4px;transition:background .2s}
+.word:hover{background:rgba(255,255,255,.12)}
+#picked{min-height:52px;margin:12px 0;text-align:center;font-family:var(--serif);
+  font-size:32px;letter-spacing:.3em;line-height:52px}
+.redline{color:#b5473a;font-size:11.5px;letter-spacing:.14em;margin-top:6px;opacity:.82}
+.doorLine{font-family:var(--serif);font-size:17px;letter-spacing:.06em;text-align:center}
+blockquote{font-family:var(--serif);font-size:17px;line-height:2;text-align:center;
+  margin:18px 0;color:var(--c-text)}
+.resline{font-size:12px;color:var(--c-dim);text-align:center;margin-top:22px;
+  padding-top:14px;border-top:1px solid var(--c-line)}
+@media (max-width:560px){
+  #narration{font-size:15px;min-height:104px}
+  .tile,.slot{width:60px;height:68px}
+  .card{padding:16px}
+}
+</style>
+</head>
+<body class="scene-village">
+<div id="app">
+  <div id="statusbar">
+    <span id="sceneName">村莊</span>
+    <span id="sbRight">
+      <span id="charName"></span>
+      <button class="iconbtn" id="hintBtn" title="求助">!</button>
+      <button class="iconbtn" id="homeBtn" title="回首頁">⌂</button>
+      <button class="iconbtn" id="muteBtn" title="靜音">♪</button>
+    </span>
+  </div>
+  <div id="stage"></div>
+  <div id="narration"></div>
+  <div id="inv">
+    <div id="invTabs">
+      <button data-tab="items">道具</button>
+      <button data-tab="clues">線索</button>
+    </div>
+    <div id="invBody"></div>
+  </div>
+  <!-- 謎題層放在 #app 內：蓋住場景區與敘事區，但在狀態列與物品欄之下 -->
+  <div class="ov" id="puzzle" style="z-index:52"><div class="card" id="puzzleCard"></div></div>
+</div>
+<div id="vignette"></div>
+<div id="fade"></div>
+<div class="ov" id="modal" style="z-index:66"><div class="card" id="modalCard"></div></div>
+<div id="title"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   《童話國度》 — 單檔互動解謎
+   全作無任何人聲：所有說話內容以文字呈現，聲音僅負責氛圍。
+   ========================================================= */
+
+/* ---------- 角色資料 ---------- */
+const CHARACTERS = {
+  ming: {
+    key:'ming', fairy:'阿明', real:'周俊明', surname:'周', given2:'俊', fairyChar:'明',
+    initial:'ㄓ', animal:'fox', animalName:'狐狸', time:'早上',
+    facility:'小火車', bg:'國小家庭出遊車禍，全車只有他活下來；之後在親戚之間被推來推去，成年後長期不出門',
+    broadcast:'……他每天醒來第一件事是看向餐桌的方向。那張桌子已經很久沒有擺四個人的碗了。他還是會看……',
+    slips:[
+      '早餐桌上四個人搶最後一塊蛋餅。媽媽說下次買兩份',
+      '在醫院醒來發現，身旁除了自己還躺著三個人（兩個大人一個小孩，代表爸爸、媽媽、妹妹）',
+      '輾轉出現不同人的家門口，每個人的表情都有點嫌棄，只有姑姑勉強收留，夜晚也有聽到姑姑的老公抱怨說家裡也沒什麼錢還要幫別人養小孩',
+      '窗簾拉上幾年了他沒算過。電腦螢幕的群組上有人說：今天出發嗎？'
+    ]
+  },
+  mimi: {
+    key:'mimi', fairy:'米米', real:'林米恩', surname:'林', given2:'恩', fairyChar:'米',
+    initial:'ㄌ', animal:'rabbit', animalName:'兔子', time:'中午',
+    facility:'咖啡杯', bg:'校園霸凌，被潑髒水、上廁所被狂敲門，只敢趁午休沒人時去',
+    broadcast:'……她算準鐘聲響後第三分鐘才走出教室。那時候走廊是空的。她數過，來回要四十八步……',
+    slips:[
+      '有人把她的水壺倒進垃圾桶。她說沒關係，然後自己去裝水',
+      '她開始算準午休的時間才去廁所，因為那時候沒有人',
+      '她不再跟家裡講學校的事。問起來就說還好',
+      '她在一個匿名的群組裡打字：今天出發嗎？'
+    ]
+  },
+  hui: {
+    key:'hui', fairy:'阿輝', real:'王志輝', surname:'王', given2:'志', fairyChar:'輝',
+    initial:'ㄨ', animal:'bear', animalName:'熊', time:'下午',
+    facility:'摩天輪', bg:'年輕時替幫派朋友當保人，背上地下錢莊的債，長期躲債',
+    broadcast:'……他拉開窗簾的時候太陽已經斜了。他對著沒有人的房間說了一聲早安。這樣今天就算開始了……',
+    slips:[
+      '朋友把一張紙推過來，說只是簽個名，不會有事',
+      '第一通電話打到他家。接的是他媽媽',
+      '他換到第四個租屋處。窗戶對著巷子，白天也拉著窗簾',
+      '下午四點他醒來，手機裡一個群組傳來訊息：今天出發嗎？'
+    ]
+  },
+  lan: {
+    key:'lan', fairy:'小嵐', real:'蔡曉嵐', surname:'蔡', given2:'曉', fairyChar:'嵐',
+    initial:'ㄘ', animal:'cat', animalName:'貓', time:'深夜',
+    facility:'鬼屋', bg:'職場霸凌，被孤立、被推責任，訊息發到半夜仍不敢不回',
+    broadcast:'……凌晨兩點她的手機又亮了。她盯著螢幕看了很久，然後坐起來，回了那句好的，我明天處理……',
+    slips:[
+      '剛來上班，端咖啡時不小心撞到一個同事，咖啡就噴濺到那個人身上',
+      '手機顯示半夜12點，是一個同事的訊息傳來：抱歉～我肚子痛，明天報告就麻煩你準備囉',
+      '電腦打開發現桌面被放恐怖照片',
+      '凌晨兩點她沒有回訊息。她在查上山的路怎麼走'
+    ]
+  }
+};
+const CHAR_ORDER = ['hui','lan','ming','mimi'];
+
+/* 動物 ↔ 角色（名牌與設施共用） */
+const ANIMALS = {
+  fox:   {name:'狐狸', emoji:'🦊', time:'早上', order:0, owner:'ming', facility:'小火車'},
+  rabbit:{name:'兔子', emoji:'🐰', time:'中午', order:1, owner:'mimi', facility:'咖啡杯'},
+  bear:  {name:'熊',   emoji:'🐻', time:'下午', order:2, owner:'hui',  facility:'摩天輪'},
+  cat:   {name:'貓',   emoji:'🐱', time:'深夜', order:3, owner:'lan',  facility:'鬼屋'}
+};
+const ANIMAL_KEYS = ['fox','rabbit','bear','cat'];
+
+/* 場景一：四本書的韻文（排序線索，含「熊說早安」陷阱） */
+const VERSES = [
+  {animal:'fox',    text:'狐狸早起吃早餐'},
+  {animal:'rabbit', text:'兔子中午上廁所'},
+  {animal:'bear',   text:'熊在下午說早安'},
+  {animal:'cat',    text:'貓咪愛在深夜鬧'}
+];
+
+/* 場景一：四封信 */
+const LETTERS = [
+  {owner:'mimi', text:'這裡很好，不會有事，留下來！　米米上'},
+  {owner:'ming', text:'真相不重要，別想了　阿明上'},
+  {owner:'hui',  text:'這裡才是歸屬　阿輝上'},
+  {owner:'lan',  text:'至少不用面對了，不是嗎？　小嵐上'}
+];
+
+/* 場景二：紙片邊緣曲線。三種中間接頭各出現一次當出口、一次當入口 → 排法唯一 */
+const EDGES = ['start','line','wave','arc','arrow'];
+const SLIP_EDGES = [
+  {left:'start', right:'line'},
+  {left:'line',  right:'wave'},
+  {left:'wave',  right:'arc'},
+  {left:'arc',   right:'arrow'}
+];
+function edgeSVG(kind,flip){
+  const s='stroke="currentColor" stroke-width="2" fill="none"';
+  const d={
+    start:'M13 2 L13 28',
+    line :'M2 15 L24 15',
+    wave :'M2 15 Q8 5 13 15 T24 15',
+    arc  :'M2 24 Q13 2 24 10',
+    arrow:'M2 15 L20 15 M14 9 L20 15 L14 21'
+  }[kind];
+  return `<svg class="edge" viewBox="0 0 26 30" style="${flip?'transform:scaleX(-1)':''}"><path d="${d}" ${s}/></svg>`;
+}
+
+/* ---------- 遊戲狀態 ---------- */
+const SAVE_KEY = 'fairytale_save';
+let S = null;
+function freshState(charKey){
+  return {
+    char: charKey,
+    scene: 'village',
+    solved: {},               // puzzleId -> true
+    items: [],                // 道具
+    clues: [],                // {title, text}
+    fragments: [],            // 名字碎片（依序）
+    fails: {},                // puzzleId -> 次數
+    revealed: {},             // puzzleId -> 看過答案
+    flags: {},
+    unlocked: loadUnlocked(), // 玩過的角色與結局
+    ending: null
+  };
+}
+function C(){ return CHARACTERS[S.char]; }
+
+/* localStorage 被停用時（file:// 預覽、無痕等）退回記憶體，至少同一次開啟內「繼續遊戲」還能用 */
+const memStore={};
+function storeGet(k){
+  try{ const r=localStorage.getItem(k); if(r!==null) return r; }catch(e){}
+  return k in memStore ? memStore[k] : null;
+}
+function storeSet(k,v){
+  memStore[k]=v;
+  try{ localStorage.setItem(k,v); }catch(e){}
+}
+function storeRemove(k){
+  delete memStore[k];
+  try{ localStorage.removeItem(k); }catch(e){}
+}
+/* 能不能真的寫進瀏覽器：data: 網址、部分預覽視窗、無痕模式都會被擋 */
+function canPersist(){
+  try{
+    localStorage.setItem('_t','1'); localStorage.removeItem('_t');
+    return true;
+  }catch(e){ return false; }
+}
+function loadUnlocked(){
+  try{ const r=storeGet(SAVE_KEY+'_unlocked'); return r?JSON.parse(r):{}; }
+  catch(e){ return {}; }
+}
+function saveUnlocked(){
+  storeSet(SAVE_KEY+'_unlocked', JSON.stringify(S.unlocked));
+}
+function save(){
+  if(!S) return;
+  storeSet(SAVE_KEY, JSON.stringify(S));
+}
+function loadSave(){
+  try{
+    const r = storeGet(SAVE_KEY);
+    if(!r) return null;
+    const d = JSON.parse(r);
+    return (d && d.char && CHARACTERS[d.char]) ? d : null;
+  }catch(e){ return null; }
+}
+function clearSave(){
+  storeRemove(SAVE_KEY);
+}
+
+/* ---------- DOM 捷徑 ---------- */
+const $ = id => document.getElementById(id);
+const stage=$('stage'), narration=$('narration'), sceneNameEl=$('sceneName'),
+      charNameEl=$('charName'), hintBtn=$('hintBtn'), homeBtn=$('homeBtn'), muteBtn=$('muteBtn'),
+      invBody=$('invBody'), fade=$('fade'), puzzleOv=$('puzzle'),
+      puzzleCard=$('puzzleCard'), modalOv=$('modal'), modalCard=$('modalCard'),
+      titleEl=$('title');
+
+/* ---------- 音效：Web Audio 即時合成，無任何人聲 ---------- */
+const Audio_ = {
+  ctx:null, master:null, muted:false, loops:{},
+  init(){
+    if(this.ctx) return;
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.5;
+      this.master.connect(this.ctx.destination);
+    }catch(e){ this.ctx=null; }
+  },
+  env(node,t,a,d,peak){
+    const g=this.ctx.createGain();
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak,t+a);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+a+d);
+    node.connect(g); g.connect(this.master);
+    return g;
+  },
+  tone(freq,type,dur,peak,delay){
+    this.init(); if(!this.ctx) return;
+    const t=this.ctx.currentTime+(delay||0);
+    const o=this.ctx.createOscillator();
+    o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+    this.env(o,t,0.005,dur,peak||0.2);
+    o.start(t); o.stop(t+dur+0.05);
+  },
+  noiseBuf(){
+    if(this._nb) return this._nb;
+    const n=this.ctx.sampleRate*2, b=this.ctx.createBuffer(1,n,this.ctx.sampleRate),
+          d=b.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    return this._nb=b;
+  },
+  /* 積木放置：方波極短音 20ms */
+  place(){ this.tone(680,'square',0.02,0.12); },
+  /* 拒絕音效：低頻方波 150Hz */
+  reject(){ this.tone(150,'square',0.32,0.18); },
+  /* 寶箱開啟：四聲遞升鋸齒波 + 低頻共鳴 */
+  chest(){
+    [392,494,587,784].forEach((f,i)=>this.tone(f,'sawtooth',0.3,0.13,i*0.13));
+    this.tone(98,'sine',1.4,0.16,0.1);
+  },
+  click(){ this.tone(520,'triangle',0.04,0.07); },
+  /* 音樂盒旋律：三角波 + 短衰減，rate 控制走音 */
+  musicBox(rate){
+    this.init(); if(!this.ctx) return;
+    this.stop('box');
+    const seq=[523,659,784,659,587,494,440,494], r=rate||1;
+    const step=0.38/r, loop=seq.length*step;
+    const id=setInterval(()=>{
+      if(this.muted) return;
+      seq.forEach((f,i)=>this.tone(f*(r<1?r*1.02:1),'triangle',step*0.9,0.07,i*step));
+    },loop*1000);
+    this.loops.box={stop:()=>clearInterval(id)};
+    if(!this.muted) seq.forEach((f,i)=>this.tone(f,'triangle',step*0.9,0.07,i*step));
+  },
+  /* 電流雜訊：白噪音 + 低通 */
+  staticNoise(level){
+    this.init(); if(!this.ctx) return;
+    this.stop('static');
+    const src=this.ctx.createBufferSource(); src.buffer=this.noiseBuf(); src.loop=true;
+    const lp=this.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1100;
+    const g=this.ctx.createGain(); g.gain.value=level||0.05;
+    src.connect(lp); lp.connect(g); g.connect(this.master); src.start();
+    this.loops.static={stop:()=>{try{src.stop()}catch(e){}}};
+  },
+  /* 廣播回授：高頻正弦快速掃頻 */
+  feedback(){
+    this.init(); if(!this.ctx) return;
+    const t=this.ctx.currentTime, o=this.ctx.createOscillator();
+    o.type='sine'; o.frequency.setValueAtTime(900,t);
+    o.frequency.exponentialRampToValueAtTime(3200,t+0.5);
+    this.env(o,t,0.02,0.5,0.1); o.start(t); o.stop(t+0.6);
+  },
+  /* 風聲／樹葉：白噪音 + 帶通，緩慢調變 */
+  wind(){
+    this.init(); if(!this.ctx) return;
+    this.stop('wind');
+    const src=this.ctx.createBufferSource(); src.buffer=this.noiseBuf(); src.loop=true;
+    const bp=this.ctx.createBiquadFilter(); bp.type='bandpass';
+    bp.frequency.value=620; bp.Q.value=0.8;
+    const g=this.ctx.createGain(); g.gain.value=0.05;
+    const lfo=this.ctx.createOscillator(), lg=this.ctx.createGain();
+    lfo.frequency.value=0.13; lg.gain.value=0.028;
+    lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    src.connect(bp); bp.connect(g); g.connect(this.master); src.start();
+    this.loops.wind={stop:()=>{try{src.stop();lfo.stop()}catch(e){}}};
+  },
+  /* 黑暗質問：多個偏移音高的低頻正弦疊加（無人聲） */
+  dread(dur){
+    this.init(); if(!this.ctx) return;
+    const t=this.ctx.currentTime, d=dur||5;
+    [52,57.5,63.1,69.4].forEach(f=>{
+      const o=this.ctx.createOscillator(); o.type='sine';
+      o.frequency.setValueAtTime(f,t);
+      const g=this.ctx.createGain();
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(0.1,t+0.8);
+      g.gain.setValueAtTime(0.1,t+d-0.8);
+      g.gain.linearRampToValueAtTime(0,t+d);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t+d+0.1);
+    });
+  },
+  stop(k){ if(this.loops[k]){ this.loops[k].stop(); delete this.loops[k]; } },
+  stopAll(){ Object.keys(this.loops).forEach(k=>this.stop(k)); },
+  toggleMute(){
+    this.muted=!this.muted;
+    if(this.master) this.master.gain.value=this.muted?0:0.5;
+    muteBtn.textContent=this.muted?'🔇':'♪';
+    return this.muted;
+  }
+};
+muteBtn.addEventListener('click',()=>Audio_.toggleMute());
+
+/* ---------- 打字機 ---------- */
+let typing=null;
+function say(text,opts){
+  opts=opts||{};
+  const speed=opts.slow?90:40;
+  if(typing){ clearInterval(typing.timer); typing=null; }
+  narration.innerHTML='';
+  const p=document.createElement('div');
+  p.className='caret'; narration.appendChild(p);
+  let i=0;
+  typing={done:false,timer:null,full:text,el:p,after:opts.after};
+  typing.timer=setInterval(()=>{
+    p.textContent=text.slice(0,++i);
+    if(i>=text.length) finishTyping();
+  },speed);
+  return typing;
+}
+function finishTyping(){
+  if(!typing) return;
+  clearInterval(typing.timer);
+  typing.el.textContent=typing.full;
+  typing.el.classList.remove('caret');
+  typing.done=true;
+  const a=typing.after; typing.after=null;
+  if(a) a();
+}
+function addHintLine(t){
+  const d=document.createElement('div'); d.className='hintline'; d.textContent=t;
+  narration.appendChild(d);
+}
+/* 敘事區只掛一個處理器（narration.onclick）。
+   若同時用 addEventListener 再掛一個，點一下會先補完文字、
+   接著第二個處理器看到已完成就直接推進下一段，等於跳過。 */
+
+/* ---------- 線索 / 道具 / 碎片 ---------- */
+function addClue(title,text){
+  if(S.clues.some(c=>c.title===title)) return false;
+  S.clues.push({title,text}); save(); renderInv(); return true;
+}
+function addItem(name,desc){
+  if(S.items.some(i=>i.name===name)) return false;
+  S.items.push({name,desc}); save(); renderInv(); return true;
+}
+function addFragment(ch,note){
+  if(S.fragments.includes(ch)) return false;
+  S.fragments.push(ch); save(); renderInv();
+  Audio_.tone(880,'triangle',0.5,0.12);
+  if(note) addHintLine(note);
+  return true;
+}
+
+let invTab='items';
+function renderInv(){
+  document.querySelectorAll('#invTabs button').forEach(b=>{
+    b.classList.toggle('sel', b.dataset.tab===invTab && invBody.classList.contains('open'));
+  });
+  if(!invBody.classList.contains('open')) return;
+  if(invTab==='items'){
+    invBody.innerHTML = S.items.length
+      ? S.items.map((it,i)=>`<span class="chip" data-i="${i}">${it.name}</span>`).join('')
+      : `<span class="nnote">還沒有任何道具。</span>`;
+    invBody.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
+      say(S.items[+c.dataset.i].desc);
+    }));
+  } else {
+    invBody.innerHTML = S.clues.length
+      ? S.clues.map(c=>`<div class="clue"><b>${c.title}</b>${c.text}</div>`).join('')
+      : `<span class="nnote">還沒有讀到任何東西。</span>`;
+  }
+}
+document.querySelectorAll('#invTabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    Audio_.click();
+    if(invTab===b.dataset.tab && invBody.classList.contains('open')){
+      invBody.classList.remove('open');
+    }else{
+      invTab=b.dataset.tab; invBody.classList.add('open');
+    }
+    renderInv();
+  });
+});
+
+/* ---------- 覆蓋層 ---------- */
+function openPuzzle(html,setup){
+  puzzleCard.innerHTML=html; puzzleOv.classList.add('on');
+  if(setup) setup(puzzleCard);
+}
+function closePuzzle(){ puzzleOv.classList.remove('on'); puzzleCard.innerHTML=''; }
+function openModal(html,setup){
+  modalCard.innerHTML=html; modalOv.classList.add('on');
+  if(setup) setup(modalCard);
+}
+function closeModal(){ modalOv.classList.remove('on'); modalCard.innerHTML=''; }
+
+/* ---------- 凹槽放入物品：統一從道具欄挑 ---------- */
+function pickItem(label,onPick){
+  const items=S.items;
+  const tiles=items.map((it,i)=>
+    `<div class="tile wide" data-item="${i}">${esc(it.name)}</div>`).join('');
+  openModal(`
+    <h2>${esc(label)}</h2>
+    <p class="sub">${items.length?'從道具欄裡挑一個放進去。':'你手上沒有道具。'}</p>
+    <div class="slotRow">${tiles}</div>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn" id="pickCancel">取消</button>
+    </div>`, card=>{
+    card.querySelectorAll('[data-item]').forEach(t=>t.addEventListener('click',()=>{
+      closeModal(); onPick(items[+t.dataset.item]);
+    }));
+    card.querySelector('#pickCancel').addEventListener('click',()=>{ Audio_.click(); closeModal(); });
+  });
+}
+/* 道具名稱 → 積木的動物 key */
+const BLOCK_BY_ITEM={};
+ANIMAL_KEYS.forEach(ak=>{ BLOCK_BY_ITEM[ANIMALS[ak].name+'積木']=ak; });
+
+/* ---------- 解答出口（失敗三次後的驚嘆號） ---------- */
+let activePuzzle=null;          // {id, reveal()}
+function registerPuzzle(id,revealFn){
+  activePuzzle={id,reveal:revealFn};
+  syncHintBtn();
+}
+function unregisterPuzzle(){ activePuzzle=null; syncHintBtn(); }
+function syncHintBtn(){
+  const show = activePuzzle && (S.fails[activePuzzle.id]||0)>=3;
+  hintBtn.classList.toggle('on', !!show);
+}
+function noteFail(id){
+  S.fails[id]=(S.fails[id]||0)+1; save(); syncHintBtn();
+}
+hintBtn.addEventListener('click',()=>{
+  if(!activePuzzle) return;
+  Audio_.click();
+  openModal(`
+    <h2>確定要看正確答案嗎？</h2>
+    <p class="sub">這不是提示，是直接標出答案。看過之後不影響結局，也不會留下記錄。</p>
+    <div class="btnrow">
+      <button class="btn primary" id="doReveal">看答案</button>
+      <button class="btn" id="noReveal">再試一次</button>
+    </div>`, card=>{
+    card.querySelector('#noReveal').addEventListener('click',()=>{ Audio_.click(); closeModal(); });
+    card.querySelector('#doReveal').addEventListener('click',()=>{
+      Audio_.click(); closeModal();
+      S.revealed[activePuzzle.id]=true; save();
+      activePuzzle.reveal();
+    });
+  });
+});
+
+/* ---------- 場景切換 ---------- */
+const SCENES = {};
+let transitioning=false;
+function transitionTo(name,skipFade){
+  if(transitioning) return;          // 轉場中忽略重複呼叫，避免疊第二次切換
+  transitioning=true;
+  const go=()=>{
+    if(S.scene && SCENES[S.scene] && SCENES[S.scene].exit) SCENES[S.scene].exit();
+    clearSceneTimers();
+    unregisterPuzzle();
+    closePuzzle(); closeModal();
+    S.scene=name; save();
+    document.body.className='scene-'+(SCENES[name].bodyClass||name);
+    sceneNameEl.textContent=SCENES[name].label||'';
+    stage.innerHTML='';
+    SCENES[name].enter();
+    fade.classList.remove('on');
+    transitioning=false;
+  };
+  if(skipFade){ go(); return; }
+  fade.classList.add('on');
+  setTimeout(go,420);
+}
+
+/* ---------- 工具 ---------- */
+function shuffle(a){
+  a=a.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function updateCharName(){
+  charNameEl.textContent = S ? C().fairy : '';
+}
+/* 演出用的延遲：切場景或回首頁時一併取消，不會在別的畫面上繼續跑 */
+const sceneTimers=[];
+function later(fn,ms){ const id=setTimeout(fn,ms); sceneTimers.push(id); return id; }
+function clearSceneTimers(){ sceneTimers.splice(0).forEach(clearTimeout); }
+
+/* 森林裡的名字：每隔一段時間閃成「？？」再變回來，越靠近出口越頻繁 */
+const GLITCH_FAR=4000, GLITCH_NEAR=1800, GLITCH_DOOR=900;
+let glitchTimer=null;
+function startGlitch(period){
+  stopGlitch();
+  const tick=()=>{
+    charNameEl.textContent='？？';
+    glitchTimer=setTimeout(()=>{
+      charNameEl.textContent=C().fairy;
+      glitchTimer=setTimeout(tick,period);
+    },240);
+  };
+  glitchTimer=setTimeout(tick,period);
+}
+function stopGlitch(){
+  clearTimeout(glitchTimer); glitchTimer=null;
+  if(S && charNameEl.textContent==='？？') charNameEl.textContent=C().fairy;
+}
+
+/* 點場景的空白處：敘事區回到這個場景原本的描述 */
+stage.addEventListener('click',e=>{
+  if(e.target.closest('[data-act]')) return;
+  if(!S || S.ending || !stage.querySelector('svg')) return;      // 開場、結局演出時不介入
+  if(document.body.classList.contains('scene-dark')) return;    // 黑暗質問期間不打斷
+  const sc=SCENES[S.scene];
+  if(sc && sc.describe) sc.describe();
+});
+
+/* ---------- 回首頁 ---------- */
+homeBtn.addEventListener('click',()=>{
+  Audio_.click();
+  openModal(`
+    <h2>回到首頁？</h2>
+    <p class="sub">目前進度已經自動保存，從首頁選「繼續遊戲」可以接回來。</p>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn primary" id="goHome">回首頁</button>
+      <button class="btn" id="stayHere">留在這裡</button>
+    </div>`, card=>{
+    card.querySelector('#stayHere').addEventListener('click',()=>{ Audio_.click(); closeModal(); });
+    card.querySelector('#goHome').addEventListener('click',()=>{ Audio_.click(); backToTitle(); });
+  });
+});
+function backToTitle(){
+  save();
+  Audio_.stopAll();
+  if(typing){ clearInterval(typing.timer); typing=null; }
+  clearSceneTimers(); stopGlitch();
+  closeModal(); closePuzzle(); unregisterPuzzle();
+  transitioning=false;
+  if(SCENES[S.scene] && SCENES[S.scene].exit) SCENES[S.scene].exit();
+  narration.innerHTML=''; narration.onclick=null;
+  stage.innerHTML='';
+  invBody.classList.remove('open'); invBody.innerHTML='';
+  charNameEl.textContent='';
+  sceneNameEl.textContent='';
+  hintBtn.classList.remove('on');
+  fade.classList.remove('on');
+  document.body.className='scene-village';
+  showTitle();
+}
+
+/* ---------- 標題畫面 ---------- */
+function showTitle(){
+  Audio_.stopAll();
+  const sv=loadSave();
+  const unlocked=loadUnlocked();
+  titleEl.style.display='grid';
+  titleEl.innerHTML=`
+    <div>
+      <h1>童話國度</h1>
+      <div class="tag">互動式解謎</div>
+      <div id="warn">本作包含壓抑氛圍與涉及心理壓力的情節描寫，請斟酌遊玩。</div>
+      ${canPersist()?'':`<div class="nosave">目前的瀏覽環境無法保存進度，關閉頁面後進度會消失。</div>`}
+      <div class="btnrow" style="justify-content:center">
+        ${sv?`<button class="btn primary" id="btnContinue">繼續遊戲</button>`:''}
+        <button class="btn ${sv?'':'primary'}" id="btnNew">新遊戲</button>
+      </div>
+    </div>`;
+  if(sv){
+    titleEl.querySelector('#btnContinue').addEventListener('click',()=>{
+      Audio_.init(); Audio_.click();
+      S=sv;
+      if(!S.unlocked) S.unlocked=unlocked;
+      if(!S.fails) S.fails={};
+      if(!S.revealed) S.revealed={};
+      titleEl.style.display='none';
+      updateCharName(); renderInv();
+      transitionTo(S.scene||'village',true);
+    });
+  }
+  titleEl.querySelector('#btnNew').addEventListener('click',()=>{
+    Audio_.init(); Audio_.click(); showCharSelect(unlocked);
+  });
+}
+
+function showCharSelect(unlocked){
+  titleEl.innerHTML=`
+    <div style="width:100%;max-width:620px">
+      <h1 style="font-size:clamp(22px,6vw,32px);letter-spacing:.14em">你是誰？</h1>
+      <div class="tag">四個人在網路上匿名認識，約好週末一起上山。</div>
+      <div class="charGrid">
+        ${CHAR_ORDER.map(k=>{
+          const c=CHARACTERS[k], u=unlocked[k];
+          /* 只給童話名：角色與動物的對應要到村莊看名牌才知道 */
+          return `<div class="charCard" data-k="${k}">
+            <div class="fn">${c.fairy}</div>
+            ${u?`<div class="done">已玩過：${u.join('、')}</div>`:''}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="btnrow" style="justify-content:center">
+        <button class="btn" id="btnBack">返回</button>
+      </div>
+    </div>`;
+  titleEl.querySelector('#btnBack').addEventListener('click',()=>{ Audio_.click(); showTitle(); });
+  titleEl.querySelectorAll('.charCard').forEach(el=>{
+    el.addEventListener('click',()=>{
+      Audio_.click();
+      S=freshState(el.dataset.k);
+      save();
+      titleEl.style.display='none';
+      updateCharName(); renderInv();
+      startPrologue();
+    });
+  });
+}
+
+/* ---------- 開場 ---------- */
+function startPrologue(){
+  document.body.className='scene-dark';
+  sceneNameEl.textContent='';
+  stage.innerHTML='';
+  const lines=[
+    '四個人在網路上匿名認識，約好週末一起上山。車子在抵達之前掉進一個深不見底的坑洞——車子報廢，人卻毫髮無傷。爬回去是不可能的，坑洞太深了。',
+    '你醒來時，發現自己站在一個色彩繽紛的國度入口。這裡的居民嬌小可愛、身著鮮豔服裝，相比之下你顯得高大而灰暗。',
+    '目標只有一個：找到離開的方法。'
+  ];
+  let i=0;
+  const next=()=>{
+    if(i>=lines.length){ transitionTo('village'); return; }
+    say(lines[i++],{after:null});
+    narration.onclick=()=>{
+      if(typing && !typing.done){ finishTyping(); return; }
+      next();
+    };
+  };
+  next();
+}
+
+/* 開場結束後恢復敘事區的一般點擊行為 */
+function resetNarrationClick(){
+  narration.onclick=()=>{ if(typing && !typing.done) finishTyping(); };
+}
+
+/* =========================================================
+   場景一：村莊 — 積木排序
+   ========================================================= */
+SCENES.village = {
+  label:'村莊', bodyClass:'village',
+  enter(){
+    resetNarrationClick();
+    const f=S.flags;
+    if(!f.verseOrder) { f.verseOrder = shuffle([0,1,2,3]); save(); }
+    Audio_.musicBox(f.carouselPlaced?0.62:f.chestOpen?0.72:1);
+    if(f.carouselPlaced) document.body.classList.add('faded');
+    this.render();
+    if(!f.seenVillage){
+      f.seenVillage=true; save();
+      this.describe();
+    } else {
+      say('村莊。音樂盒的旋律還在繞。');
+    }
+  },
+  exit(){ Audio_.stop('box'); },
+  describe(){
+    say('是個色彩飽和、明亮繽紛的小村莊。小矮人村民隨著音樂輕快地晃動，洞口附近也有幾個矮人揮著手，對你熱烈歡迎道：歡迎來到童話世界！',{
+      after:()=>addHintLine('而他們手上似乎拿著什麼')
+    });
+  },
+  render(){
+    const f=S.flags, me=C();
+    /* 房子散落在寶箱四周，位置、大小、傾斜各不相同，看不出排序 */
+    const HUT_POS={
+      fox:   {x:332, y:-6,  s:0.82, r:-3},
+      rabbit:{x:585, y:6,   s:0.94, r:3},
+      bear:  {x:705, y:150, s:0.98, r:-3},
+      cat:   {x:440, y:262, s:0.97, r:5}
+    };
+    const huts=ANIMAL_KEYS.map((ak,i)=>{
+      const a=ANIMALS[ak], P=HUT_POS[ak], got=(f.blocks||[]).includes(ak);
+      return `<g class="hot pulse" data-act="hut" data-animal="${ak}" transform="translate(${P.x},${P.y}) rotate(${P.r} 65 80) scale(${P.s})">
+        <rect x="0" y="30" width="130" height="92" rx="10" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>
+        <path d="M-10 32 L65 -8 L140 32 Z" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        <rect x="48" y="66" width="34" height="56" rx="4" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="65" y="18" font-size="26" text-anchor="middle">${a.emoji}</text>
+        <rect x="35" y="128" width="60" height="22" rx="4" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="1.5"/>
+        <text x="65" y="143" font-size="14" text-anchor="middle" fill="var(--c-text)"
+          font-family="var(--serif)">${CHARACTERS[a.owner].fairy}</text>
+        ${got?`<text x="65" y="112" font-size="11" text-anchor="middle" fill="var(--c-dim)">已取</text>`:''}
+      </g>`;
+    }).join('');
+
+    /* 玩家掉下來的洞口在左下角；信與村民都繞著洞口排成弧形 */
+    const HOLE={x:165, y:372};
+    const onArc=(r,deg)=>{ const a=deg*Math.PI/180; return {x:HOLE.x+r*Math.sin(a), y:HOLE.y-r*Math.cos(a)}; };
+
+    const LETTER_ARC=[[215,13,-5],[215,36,6],[215,63,-8],[215,88,4]];
+    const letters=LETTERS.map((L,i)=>{
+      const [r,deg,rot]=LETTER_ARC[i], p=onArc(r,deg);
+      return `
+      <g class="hot" data-act="letter" data-i="${i}" transform="translate(${p.x.toFixed(0)},${p.y.toFixed(0)}) rotate(${rot}) translate(-26,-17)">
+        <rect x="0" y="0" width="52" height="34" rx="3" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="1.5"/>
+        <path d="M0 0 L26 20 L52 0" fill="none" stroke="var(--c-text)" stroke-width="1.5"/>
+      </g>`;}).join('');
+
+    /* 動畫包在內層 <g>：CSS transform 會覆蓋 <g> 的 transform 屬性 */
+    const VILLAGER_DEG=[-6,30,64,96];
+    const villagers=f.verseOrder.map((vi,pos)=>{
+      const p=onArc(135,VILLAGER_DEG[pos]);
+      return `
+      <g class="hot" data-act="book" data-v="${vi}" transform="translate(${p.x.toFixed(0)},${(p.y-14).toFixed(0)})"><g class="bob">
+        <circle cx="0" cy="0" r="15" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="2"/>
+        <circle cx="-5" cy="-3" r="2" fill="var(--c-text)"/><circle cx="5" cy="-3" r="2" fill="var(--c-text)"/>
+        <path d="M-6 5 Q0 10 6 5" fill="none" stroke="var(--c-text)" stroke-width="1.6"/>
+        <rect x="-12" y="18" width="24" height="30" rx="4" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        <path d="M-12 24 L-24 8" stroke="var(--c-text)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="-25" cy="6" r="4.5" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="1.6"/>
+        <rect x="8" y="24" width="18" height="14" rx="2" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="1.4"/>
+      </g></g>`;}).join('');
+
+    const chest=`<g class="hot pulse" data-act="chest" transform="translate(385,140)">
+        <rect x="0" y="12" width="110" height="58" rx="6" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="2.5"/>
+        <path d="M0 14 Q55 ${f.chestOpen?-34:-16} 110 14" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2.5"/>
+        ${f.chestOpen?'':`<rect x="48" y="30" width="16" height="20" rx="3" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>`}
+        ${[0,1,2,3].map(i=>`<rect x="${12+i*24}" y="${f.chestOpen?20:34}" width="18" height="14" rx="2"
+           fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="1.2" opacity=".5"/>`).join('')}
+      </g>`;
+
+    const sign=`<g class="hot" data-act="sign" transform="translate(545,205)">
+        <rect x="0" y="0" width="76" height="30" rx="3" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="2"/>
+        <line x1="38" y1="30" x2="38" y2="52" stroke="var(--c-text)" stroke-width="3"/>
+        <text x="38" y="20" font-size="11" text-anchor="middle" fill="var(--c-dim)">告示牌</text>
+      </g>`;
+
+    const doll=`<g class="hot ${f.chestOpen&&!f.carouselPlaced?'pulse':''}" data-act="doll"
+        transform="translate(838,366)">
+        <circle cx="0" cy="0" r="17" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>
+        <circle cx="-19" cy="-6" r="6" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="1.4"/>
+        <circle cx="19" cy="-6" r="6" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="1.4"/>
+        <circle cx="-6" cy="-3" r="2.2" fill="var(--c-text)"/><circle cx="6" cy="-3" r="2.2" fill="var(--c-text)"/>
+        <path d="M-7 6 Q0 11 7 6" fill="none" stroke="var(--c-text)" stroke-width="1.6"/>
+        <path d="M-12 20 L12 20 L20 62 L-20 62 Z" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        <path d="M-15 30 L-34 44" stroke="var(--c-text)" stroke-width="2.5" fill="none"/>
+        <ellipse cx="-38" cy="46" rx="11" ry="6" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="1.6"/>
+        ${f.carouselPlaced?`<g transform="translate(-38,40)"><path d="M-9 4 L9 4 L7 -6 L-7 -6 Z" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="1.2"/><line x1="0" y1="-6" x2="0" y2="-12" stroke="var(--c-text)" stroke-width="1.5"/></g>`:''}
+      </g>`;
+
+    const passage=f.passageOpen?`
+      <g class="hot pulse" data-act="passage" transform="translate(884,350)">
+        <ellipse cx="0" cy="0" rx="16" ry="38" fill="#000" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="0" y="62" font-size="11" text-anchor="middle" fill="var(--c-dim)">通道</text>
+      </g>`:'';
+
+    stage.innerHTML=`<svg viewBox="0 0 900 430" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="250" width="900" height="180" fill="var(--c-primary3)" opacity=".25"/>
+      <g class="hot" data-act="hole">
+        <ellipse cx="${HOLE.x}" cy="${HOLE.y+4}" rx="64" ry="28" fill="#000" opacity=".85" stroke="var(--c-text)" stroke-width="2"/>
+        <ellipse cx="${HOLE.x}" cy="${HOLE.y}" rx="50" ry="19" fill="#1b1814"/>
+        <text x="${HOLE.x}" y="${HOLE.y+44}" font-size="11" text-anchor="middle" fill="var(--c-dim)">洞口</text>
+      </g>
+      ${huts}${chest}${sign}${letters}${villagers}${doll}${passage}
+    </svg>`;
+    stage.querySelectorAll('[data-act]').forEach(g=>{
+      g.addEventListener('click',()=>this.act(g.dataset));
+    });
+  },
+
+  act(d){
+    const f=S.flags, me=C();
+    Audio_.click();
+    if(d.act==='hut'){
+      const a=ANIMALS[d.animal];
+      f.blocks=f.blocks||[];
+      const first=!f.blocks.includes(d.animal);
+      if(first){ f.blocks.push(d.animal); addItem(a.name+'積木','一塊'+a.name+'造型的木頭積木。'); Audio_.place(); }
+      save(); this.render();
+      let t=`${a.name}造型的小屋。門口的名牌寫著「${CHARACTERS[a.owner].fairy}」。`;
+      if(first) t+=`你拿走了門邊的${a.name}積木。`;
+      say(t,{after:()=>{
+        if(a.owner===S.char) addHintLine('名牌上似乎寫著我的名字？');
+      }});
+      addClue(`${CHARACTERS[a.owner].fairy}的小屋`,`${a.name}屋，門口名牌寫著「${CHARACTERS[a.owner].fairy}」。`);
+    }
+    else if(d.act==='letter'){
+      const L=LETTERS[+d.i];
+      addClue(`信（${CHARACTERS[L.owner].fairy}）`,L.text);
+      say('地上的一封信。上面寫著：「'+L.text+'」',{after:()=>{
+        if(L.owner===S.char) addHintLine('這是你的字跡嗎？你不記得寫過這個。');
+      }});
+    }
+    else if(d.act==='book'){
+      const v=VERSES[+d.v];
+      addClue('書上的句子：'+v.text, v.text);
+      say('村民手裡的書只寫著一句話：「'+v.text+'」');
+    }
+    else if(d.act==='hole'){
+      say('你掉下來的洞口。抬頭看不見盡頭，爬回去是不可能的。');
+    }
+    else if(d.act==='sign'){
+      addClue('告示牌','童話裡的故事總有它的順序。');
+      say('告示牌上寫著：童話裡的故事總有它的順序。');
+    }
+    else if(d.act==='doll'){
+      if(f.carouselPlaced) this.dollBack();
+      else this.openDoll();
+    }
+    else if(d.act==='passage'){
+      this.enterPassage();
+    }
+    else if(d.act==='chest'){
+      if(f.chestOpen){ say('寶箱已經開了，裡面是空的。'); return; }
+      this.openSort();
+    }
+  },
+
+  /* ---- 小女孩人偶：掌心的凹槽 ---- */
+  openDoll(){
+    const f=S.flags;
+    let msg='';
+    const draw=()=>{
+      const done=f.carouselPlaced;
+      puzzleCard.innerHTML=`
+        <h2>角落的小女孩人偶</h2>
+        <p class="sub">手掌向上，掌心有一個凹槽。</p>
+        <div class="slotRow">
+          <div class="slot ${done?'right':''}" data-slot="0">
+            ${done?'<span class="em">🎠</span>':'<span>掌心</span>'}
+          </div>
+        </div>
+        ${msg?`<p class="sub" style="text-align:center;margin-top:8px">${esc(msg)}</p>`:''}
+        <div class="btnrow" style="justify-content:center">
+          <button class="btn" id="cls">離開</button>
+        </div>`;
+      puzzleCard.querySelector('#cls').addEventListener('click',()=>{
+        Audio_.click(); closePuzzle();
+      });
+      puzzleCard.querySelector('[data-slot]').addEventListener('click',()=>{
+        if(f.carouselPlaced) return;
+        Audio_.click();
+        pickItem('人偶的掌心', it=>{
+          if(it.name==='旋轉木馬模型'){ closePuzzle(); SCENES.village.placeCarousel(); }
+          else { Audio_.reject(); msg='似乎不是這個物品。'; draw(); }
+        });
+      });
+    };
+    puzzleOv.classList.add('on');
+    draw();
+  },
+
+  /* ---- 積木排序謎題 ---- */
+  openSort(){
+    const f=S.flags;
+    /* 積木堆照玩家取得的先後排列，不是正確答案的順序 */
+    const owned=(f.blocks||[]);
+    let placed=[null,null,null,null];
+    let picked=null;
+    let msg='';
+    const PID='sortBlocks';
+    const draw=()=>{
+      const slots=placed.map((ak,i)=>{
+        const a=ak?ANIMALS[ak]:null;
+        const rv=S.revealed[PID];
+        return `<div class="slot ${rv&&ANIMAL_KEYS[0]?'':''}" data-slot="${i}" style="position:relative">
+          ${rv?`<span class="ansmark">${['①','②','③','④'][i]} ${ANIMALS[ANIMAL_KEYS[i]].emoji}</span>`:''}
+          ${a?`<span class="em">${a.emoji}</span>`:`<span>第 ${i+1} 格</span>`}
+        </div>`;
+      }).join('');
+      const rest=owned.filter(ak=>!placed.includes(ak));
+      const pool=rest.map(ak=>{
+        const a=ANIMALS[ak];
+        return `<div class="tile ${picked===ak?'sel':''}" draggable="true" data-tile="${ak}">
+          <span class="em">${a.emoji}</span>${a.name}</div>`;
+      }).join('');
+      const note = (owned.length>0 && rest.length===0 && owned.length<4)
+                 ? '手上的積木都放上去了。' : '';
+      puzzleCard.innerHTML=`
+        <h2>村莊中央的大寶箱</h2>
+        <p class="sub">四個凹槽</p>
+        <div class="slotRow">${slots}</div>
+        <div class="slotRow">${pool||`<span class="nnote">${note}</span>`}</div>
+        ${msg?`<p class="sub" style="text-align:center;margin-top:4px">${esc(msg)}</p>`:''}
+        <div class="btnrow">
+          <button class="btn primary" id="chk" ${placed.includes(null)?'disabled':''}>確認</button>
+          <button class="btn" id="clr">全部取回</button>
+          <button class="btn" id="cls">離開</button>
+        </div>`;
+      bind();
+    };
+    const put=(ak,i)=>{
+      const old=placed.indexOf(ak); if(old>=0) placed[old]=null;
+      placed[i]=ak; picked=null; msg=''; Audio_.place(); draw();
+    };
+    /* 點空格子時跳出道具欄，挑一個放進去；放錯東西會被退回 */
+    const pickFor=(i)=>{
+      pickItem(`第 ${i+1} 格`, it=>{
+        const ak=BLOCK_BY_ITEM[it.name];
+        if(ak){ put(ak,i); }
+        else { Audio_.reject(); msg='似乎不是這個物品。'; draw(); }
+      });
+    };
+    const bind=()=>{
+      puzzleCard.querySelectorAll('[data-tile]').forEach(t=>{
+        t.addEventListener('click',()=>{ picked=picked===t.dataset.tile?null:t.dataset.tile; Audio_.click(); draw(); });
+        t.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',t.dataset.tile); });
+      });
+      puzzleCard.querySelectorAll('[data-slot]').forEach(s=>{
+        const i=+s.dataset.slot;
+        s.addEventListener('click',()=>{
+          if(picked){ put(picked,i); }
+          else if(placed[i]){ placed[i]=null; Audio_.click(); draw(); }
+          else { Audio_.click(); pickFor(i); }   /* 空格子 → 跳出道具欄挑一塊 */
+        });
+        s.addEventListener('dragover',e=>{ e.preventDefault(); s.classList.add('over'); });
+        s.addEventListener('dragleave',()=>s.classList.remove('over'));
+        s.addEventListener('drop',e=>{
+          e.preventDefault(); s.classList.remove('over');
+          const ak=e.dataTransfer.getData('text/plain'); if(ak) put(ak,i);
+        });
+      });
+      const clr=puzzleCard.querySelector('#clr');
+      if(clr) clr.addEventListener('click',()=>{ placed=[null,null,null,null]; picked=null; Audio_.click(); draw(); });
+      puzzleCard.querySelector('#cls').addEventListener('click',()=>{
+        Audio_.click(); unregisterPuzzle(); closePuzzle();
+      });
+      const chk=puzzleCard.querySelector('#chk');
+      if(chk && !chk.disabled) chk.addEventListener('click',()=>{
+        const ok=placed.every((ak,i)=>ak===ANIMAL_KEYS[i]);
+        if(ok){ unregisterPuzzle(); closePuzzle(); SCENES.village.solveSort(); }
+        else{
+          Audio_.reject(); noteFail(PID);
+          const hint=puzzleCard.querySelector('#failNote');
+          if(hint) hint.remove();
+          const d=document.createElement('p'); d.className='sub'; d.id='failNote';
+          d.style.marginTop='10px'; d.textContent='寶箱發出低沉的聲音，積木彈了回來。';
+          puzzleCard.appendChild(d);
+          placed=[null,null,null,null]; picked=null;
+          setTimeout(draw,700);
+        }
+      });
+    };
+    registerPuzzle(PID,()=>{ draw(); });
+    puzzleOv.classList.add('on');
+    draw();
+  },
+
+  solveSort(){
+    const f=S.flags;
+    f.chestOpen=true; S.solved.sortBlocks=true;
+    addItem('旋轉木馬模型','一座小小的旋轉木馬，木馬停在半轉的位置。');
+    save();
+    Audio_.chest(); Audio_.musicBox(0.72);
+    this.render();
+    say('四聲齒輪轉動，寶箱的蓋子彈開了。裡面只有一個東西：一座小小的旋轉木馬模型。');
+  },
+
+  /* 回到村莊時也能繞到人偶背後看那個字 */
+  dollBack(){
+    const me=C();
+    addFragment(me.fairyChar);
+    say(`掌心裡的旋轉木馬還在轉。你繞到小女孩人偶背後，背面刻著一個字——「${me.fairyChar}」。`,{
+      after:()=>addHintLine('為什麼這裡會有你的名字？')
+    });
+  },
+
+  placeCarousel(){
+    const f=S.flags;
+    f.carouselPlaced=true; f.passageOpen=true; save();
+    Audio_.musicBox(0.62);
+    this.render();
+    void stage.offsetWidth;                 // 先讓新畫面上色，褪色才有過渡
+    document.body.classList.add('faded');
+    say('你把旋轉木馬放進人偶的掌心。木馬開始轉動，音樂盒的旋律跟著降速、走音。村莊的顏色一點一點褪掉飽和度。',{
+      after:()=>addHintLine('人偶背後，一條原本不存在的通道開了。')
+    });
+  },
+
+  enterPassage(){
+    const f=S.flags;
+    if(!S.fragments.includes(C().fairyChar)){
+      say('你走進通道。身後的村莊只剩下褪色的輪廓。',{after:()=>{
+        addHintLine('要回頭看一眼嗎？');
+        const b=document.createElement('div'); b.className='btnrow';
+        b.innerHTML=`<button class="btn primary" id="lookBack">回頭看</button>
+                     <button class="btn" id="goOn">繼續往前</button>`;
+        narration.appendChild(b);
+        b.querySelector('#lookBack').addEventListener('click',()=>{
+          Audio_.click(); this.lookBack();
+        });
+        b.querySelector('#goOn').addEventListener('click',()=>{
+          Audio_.click(); transitionTo('park');
+        });
+      }});
+    } else {
+      transitionTo('park');
+    }
+  },
+
+  lookBack(){
+    const me=C();
+    addFragment(me.fairyChar);
+    say(`你回頭。小女孩人偶的背面刻著一個字——「${me.fairyChar}」。`,{after:()=>{
+      addHintLine('為什麼這裡會有你的名字？');
+      const b=document.createElement('div'); b.className='btnrow';
+      b.innerHTML=`<button class="btn primary" id="goOn2">往通道深處走</button>`;
+      narration.appendChild(b);
+      b.querySelector('#goOn2').addEventListener('click',()=>{ Audio_.click(); transitionTo('park'); });
+    }});
+  }
+};
+/* =========================================================
+   場景二：遊樂園 — 設施選擇 + 紙片接線
+   ========================================================= */
+SCENES.park = {
+  label:'遊樂園', bodyClass:'park',
+  enter(){
+    resetNarrationClick();
+    Audio_.staticNoise(0.05);
+    if(S.flags.slipsSolved) Audio_.musicBox(0.55);
+    this.render();
+    if(!S.flags.seenPark){
+      S.flags.seenPark=true; save();
+      this.describe();
+    } else {
+      say('遊樂園。喇叭還在沙沙作響。');
+    }
+  },
+  exit(){ Audio_.stop('static'); Audio_.stop('box'); },
+  describe(){
+    say('穿過深邃通道後，是一座廢墟般的遊樂園。旋轉木馬停在半轉的位置，摩天輪的車廂空著搖晃。光線偏暗，色調轉為褪色的黃綠，背景是園區喇叭的電流雜訊。');
+  },
+  render(){
+    const f=S.flags;
+    const facs=ANIMAL_KEYS.map((ak,i)=>{
+      const a=ANIMALS[ak], x=55+i*210, mine=a.owner===S.char;
+      const art={
+        fox:`<rect x="10" y="60" width="110" height="34" rx="8" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+             <circle cx="34" cy="100" r="11" fill="none" stroke="var(--c-text)" stroke-width="2"/>
+             <circle cx="96" cy="100" r="11" fill="none" stroke="var(--c-text)" stroke-width="2"/>`,
+        rabbit:`<ellipse cx="65" cy="80" rx="52" ry="20" fill="none" stroke="var(--c-text)" stroke-width="2"/>
+             <path d="M38 80 q0 -26 27 -26 q27 0 27 26" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="2"/>
+             <line x1="65" y1="80" x2="65" y2="104" stroke="var(--c-text)" stroke-width="2"/>`,
+        bear:`<circle cx="65" cy="62" r="44" fill="none" stroke="var(--c-text)" stroke-width="2"/>
+             <line x1="65" y1="18" x2="65" y2="106" stroke="var(--c-text)" stroke-width="1.4"/>
+             <line x1="21" y1="62" x2="109" y2="62" stroke="var(--c-text)" stroke-width="1.4"/>
+             <rect x="55" y="96" width="20" height="14" rx="3" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="1.6"/>`,
+        cat:`<path d="M14 104 L14 48 L65 18 L116 48 L116 104 Z" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="2"/>
+             <rect x="52" y="66" width="26" height="38" rx="3" fill="#000" stroke="var(--c-text)" stroke-width="1.6"/>`
+      }[ak];
+      return `<g class="hot ${mine?'pulse':''}" data-act="fac" data-animal="${ak}" transform="translate(${x},40)">
+        ${art}
+        <text x="65" y="10" font-size="24" text-anchor="middle">${a.emoji}</text>
+        <text x="65" y="128" font-size="12" text-anchor="middle" fill="var(--c-dim)">${a.facility}</text>
+        ${(f.locked||[]).includes(ak)?`<text x="65" y="146" font-size="11" text-anchor="middle" fill="var(--c-dim)">鎖著</text>`:''}
+      </g>`;
+    }).join('');
+
+    const carousel=`<g class="hot ${f.slipsSolved&&!S.fragments.includes(C().given2)?'pulse':''}"
+        data-act="carousel" transform="translate(385,250)">
+        <polygon points="65,6 118,44 12,44" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        <line x1="65" y1="44" x2="65" y2="112" stroke="var(--c-text)" stroke-width="2.5"/>
+        <ellipse cx="65" cy="112" rx="56" ry="14" fill="none" stroke="var(--c-text)" stroke-width="2"/>
+        ${[0,1,2].map(i=>`<g transform="translate(${20+i*45},96)">
+          <rect x="0" y="0" width="16" height="20" rx="4" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="1.5"/>
+          <line x1="8" y1="0" x2="8" y2="-16" stroke="var(--c-text)" stroke-width="1.4"/></g>`).join('')}
+        <text x="65" y="140" font-size="12" text-anchor="middle" fill="var(--c-dim)">
+          旋轉木馬${f.slipsSolved?'（轉動中）':'（停著）'}</text>
+      </g>`;
+
+    const back=`<g class="hot" data-act="back" transform="translate(30,250)">
+        <ellipse cx="0" cy="0" rx="24" ry="40" fill="#000" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="0" y="56" font-size="11" text-anchor="middle" fill="var(--c-dim)">回村莊</text>
+      </g>`;
+
+    const exit=f.parkExit?`<g class="hot pulse" data-act="exit" transform="translate(860,250)">
+        <ellipse cx="0" cy="0" rx="26" ry="42" fill="#000" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="0" y="58" font-size="11" text-anchor="middle" fill="var(--c-dim)">森林</text>
+      </g>`:'';
+
+    stage.innerHTML=`<svg viewBox="0 0 900 430" preserveAspectRatio="xMidYMid meet">
+      <rect x="0" y="300" width="900" height="130" fill="var(--c-primary)" opacity=".12"/>
+      ${facs}${carousel}${back}${exit}
+    </svg>`;
+    stage.querySelectorAll('[data-act]').forEach(g=>g.addEventListener('click',()=>this.act(g.dataset)));
+  },
+
+  act(d){
+    const f=S.flags; Audio_.click();
+    if(d.act==='back'){ this.walkBack(); return; }
+    if(d.act==='exit'){ transitionTo('forest'); return; }
+    if(d.act==='carousel'){
+      if(!f.slipsSolved){ say('旋轉木馬停在半轉的位置，不動。'); return; }
+      this.carouselVoice(); return;
+    }
+    if(d.act==='fac'){
+      /* 四座設施一律同樣的描述與「走進去」按鈕；是不是自己的，推了閘門才知道 */
+      const a=ANIMALS[d.animal];
+      const mine=a.owner===S.char;
+      const bc=CHARACTERS[a.owner].broadcast;
+      addClue(`${a.facility}的廣播`,bc);
+      Audio_.feedback();
+      /* 自己的設施解開後，再點一次就回到拼好的紙片前，可以重讀 */
+      if(mine && f.slipsSolved){ this.openSlips(); return; }
+      say(`${a.facility}。入口上方掛著${a.emoji}${a.name}的符號。喇叭傳出沙沙的電流雜訊，畫面浮現一行字：`,{
+        after:()=>{
+          addHintLine(bc);
+          const b=document.createElement('div'); b.className='btnrow';
+          b.innerHTML=`<button class="btn primary" id="goIn">走進去</button>`;
+          narration.appendChild(b);
+          b.querySelector('#goIn').addEventListener('click',()=>{
+            Audio_.click();
+            if(mine){ this.openSlips(); return; }
+            Audio_.reject();
+            f.locked=f.locked||[];
+            if(!f.locked.includes(d.animal)) f.locked.push(d.animal);
+            save(); this.render();
+            say(`你推了推${a.facility}的閘門。閘門鎖住了，上面寫著一行字：`,{
+              after:()=>addHintLine('這不是你的。')
+            });
+          });
+        }
+      });
+    }
+  },
+
+  /* ---- 穿過通道回村莊：還沒看過人偶背面的話，出口處可以先看一眼 ---- */
+  walkBack(){
+    const me=C();
+    if(S.fragments.includes(me.fairyChar)){ transitionTo('village'); return; }
+    say('你沿著通道走回去。出口就在小女孩人偶旁邊，人偶背對著你站著。',{after:()=>{
+      addHintLine('要先看看人偶的背面嗎？');
+      const b=document.createElement('div'); b.className='btnrow';
+      b.innerHTML=`<button class="btn primary" id="seeBack">看人偶背面</button>
+                   <button class="btn" id="goVillage">直接回村莊</button>`;
+      narration.appendChild(b);
+      b.querySelector('#seeBack').addEventListener('click',()=>{
+        Audio_.click();
+        addFragment(me.fairyChar);
+        say(`人偶的背面刻著一個字——「${me.fairyChar}」。`,{after:()=>{
+          addHintLine('為什麼這裡會有你的名字？');
+          const b2=document.createElement('div'); b2.className='btnrow';
+          b2.innerHTML=`<button class="btn primary" id="goVillage2">走進村莊</button>
+                        <button class="btn" id="stayPark">回遊樂園</button>`;
+          narration.appendChild(b2);
+          b2.querySelector('#goVillage2').addEventListener('click',()=>{ Audio_.click(); transitionTo('village'); });
+          b2.querySelector('#stayPark').addEventListener('click',()=>{ Audio_.click(); say('你轉身走回遊樂園。'); });
+        }});
+      });
+      b.querySelector('#goVillage').addEventListener('click',()=>{ Audio_.click(); transitionTo('village'); });
+    }});
+  },
+
+  /* ---- 紙片拼圖：四塊可自由拖曳，凹凸吻合才卡得住 ---- */
+  openSlips(){
+    const me=C(), PID='slips';
+    const H=92, PAD=20, BW=24, DEP=15, TOL=38;
+    const JOINTS=['round','tri','sq'];              // 三種接頭，各只出現一次
+    const CXR={round:0.50, tri:0.34, sq:0.68};      // 接頭位置也各不相同
+    const topOf=i=> i===0 ? null : JOINTS[i-1];
+    const botOf=i=> i===3 ? null : JOINTS[i];
+    let W=300, groups=[], board=null, revealed=false, zTop=1;
+    let done=!!S.flags.slipsSolved;             // 接好之後紙片固定不動，只供閱讀
+
+    /* 凸起與凹槽用同一組幾何，所以對得上的才塞得進去 */
+    const bumpR=(cx,y)=>`C ${cx-BW} ${y+DEP*1.5} ${cx+BW} ${y+DEP*1.5} ${cx+BW} ${y}`;
+    const bumpL=(cx,y)=>`C ${cx+BW} ${y+DEP*1.5} ${cx-BW} ${y+DEP*1.5} ${cx-BW} ${y}`;
+    const seg=(shape,cx,y,toRight)=>{
+      if(shape==='round') return toRight?bumpR(cx,y):bumpL(cx,y);
+      if(shape==='tri')   return toRight?`L ${cx} ${y+DEP} L ${cx+BW} ${y}`
+                                        :`L ${cx} ${y+DEP} L ${cx-BW} ${y}`;
+      return toRight?`L ${cx-BW} ${y+DEP} L ${cx+BW} ${y+DEP} L ${cx+BW} ${y}`
+                    :`L ${cx+BW} ${y+DEP} L ${cx-BW} ${y+DEP} L ${cx-BW} ${y}`;
+    };
+    const pathFor=(topS,botS)=>{
+      const yT=PAD, yB=PAD+H;
+      let d=`M 0 ${yT} `;
+      if(topS){ const cx=W*CXR[topS]; d+=`L ${cx-BW} ${yT} ${seg(topS,cx,yT,true)} `; }
+      d+=`L ${W} ${yT} L ${W} ${yB} `;
+      if(botS){ const cx=W*CXR[botS]; d+=`L ${cx+BW} ${yB} ${seg(botS,cx,yB,false)} `; }
+      d+=`L 0 ${yB} Z`;
+      return d;
+    };
+
+    const groupOf=i=>groups.find(g=>g.pieces.includes(i));
+    /* 把一串紙片收回板內；串越長越高，接完之後可能要整串上移 */
+    const clampGroup=g=>{
+      const span=g.pieces.length*H+PAD*2;
+      g.x=Math.max(0,Math.min(board.clientWidth-W, g.x));
+      g.y=Math.max(0,Math.min(Math.max(0,board.clientHeight-span), g.y));
+    };
+    const place=()=>{
+      groups.forEach(g=>g.pieces.forEach((pi,k)=>{
+        const el=board.querySelector(`[data-piece="${pi}"]`);
+        el.style.left=g.x+'px';
+        el.style.top=(g.y+k*H)+'px';
+        el.style.zIndex=(g.z||1)*10+k;   // 剛動過的那串浮在上面
+      }));
+    };
+
+    const merge=(upper,lower)=>{
+      upper.pieces=upper.pieces.concat(lower.pieces);
+      groups=groups.filter(g=>g!==lower);
+      clampGroup(upper);
+      Audio_.place();
+      place();
+      if(groups.length===1 && groups[0].pieces.length===4){
+        /* 接好後不關掉：紙片收到板子中央定住，讓玩家讀完再自己離開 */
+        done=true; unregisterPuzzle();
+        SCENES.park.solveSlips();
+        setTimeout(()=>{ if(!board.isConnected) return; showDone(); centerChain(upper); place(); },360);
+      }
+    };
+    const centerChain=g=>{
+      g.x=Math.round((board.clientWidth-W)/2);
+      g.y=Math.max(0,Math.round((board.clientHeight-(g.pieces.length*H+PAD*2))/2));
+    };
+    const showDone=()=>{
+      board.classList.add('done');
+      puzzleCard.querySelector('.sub').textContent='四張紙片接在一起了。由上往下讀。';
+      const sc=puzzleCard.querySelector('#scatter'); if(sc) sc.remove();
+    };
+
+    const trySnap=(g)=>{
+      const myTop=topOf(g.pieces[0]);
+      const myBot=botOf(g.pieces[g.pieces.length-1]);
+      let near=false;
+      for(const o of groups){
+        if(o===g) continue;
+        const oTop=topOf(o.pieces[0]);
+        const oBot=botOf(o.pieces[o.pieces.length-1]);
+        // 把 g 接到 o 下面
+        if(Math.abs(g.x-o.x)<TOL && Math.abs(g.y-(o.y+o.pieces.length*H))<TOL){
+          near=true;
+          if(myTop && oBot && myTop===oBot){ g.x=o.x; g.y=o.y+o.pieces.length*H; merge(o,g); return true; }
+        }
+        // 把 g 接到 o 上面
+        if(Math.abs(g.x-o.x)<TOL && Math.abs((g.y+g.pieces.length*H)-o.y)<TOL){
+          near=true;
+          if(myBot && oTop && myBot===oTop){ g.x=o.x; g.y=o.y-g.pieces.length*H; merge(g,o); return true; }
+        }
+      }
+      if(near){                       // 靠上去了卻合不起來 → 彈開並算一次失敗
+        Audio_.reject(); noteFail(PID);
+        g.x+=34; g.y+=26;             // 推開，免得停在剛好接上的位置看起來像接好了
+        g.pieces.forEach(pi=>{
+          const el=board.querySelector(`[data-piece="${pi}"]`);
+          el.classList.add('nope'); setTimeout(()=>el.classList.remove('nope'),420);
+        });
+      }
+      clampGroup(g); place();
+      return false;
+    };
+
+    const bindDrag=(el,i)=>{
+      let drag=null;
+      el.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        if(done) return;
+        const g=groupOf(i);
+        el.setPointerCapture(e.pointerId);
+        el.classList.add('drag');
+        g.z=++zTop; place();
+        drag={g, px:e.clientX, py:e.clientY, ox:g.x, oy:g.y};
+      });
+      el.addEventListener('pointermove',e=>{
+        if(!drag) return;
+        /* 拖曳時放寬上下界，才有辦法把紙片擺到另一張的下方去接 */
+        drag.g.x=Math.max(0,Math.min(board.clientWidth-W, drag.ox+(e.clientX-drag.px)));
+        drag.g.y=Math.max(-140,Math.min(board.clientHeight-40, drag.oy+(e.clientY-drag.py)));
+        place();
+      });
+      const end=()=>{ if(!drag) return; el.classList.remove('drag'); const g=drag.g; drag=null; trySnap(g); };
+      el.addEventListener('pointerup',end);
+      el.addEventListener('pointercancel',end);
+    };
+
+    const build=()=>{
+      puzzleCard.innerHTML=`
+        <h2>${esc(me.facility)}裡的四張紙片</h2>
+        <p class="sub">拖曳紙片，讓凹凸吻合的兩張接在一起。</p>
+        <div id="slipBoard"></div>
+        <div class="btnrow" style="justify-content:center">
+          <button class="btn" id="scatter">重新打散</button>
+          <button class="btn" id="cls">離開</button>
+        </div>`;
+      board=puzzleCard.querySelector('#slipBoard');
+      W=Math.min(300, board.clientWidth-20);
+      const idx=done ? [0,1,2,3] : shuffle([0,1,2,3]);
+      if(done){
+        groups=[{pieces:idx.slice(), x:0, y:0}];
+        centerChain(groups[0]);
+      }else{
+        groups=idx.map((pi,k)=>({
+          pieces:[pi],
+          x:Math.round(Math.random()*Math.max(0,board.clientWidth-W)),
+          y:k*96+Math.round(Math.random()*12)
+        }));
+      }
+      idx.forEach(pi=>{
+        const el=document.createElement('div');
+        el.className='piece'; el.dataset.piece=pi;
+        el.style.width=W+'px'; el.style.height=(H+PAD*2)+'px';
+        el.innerHTML=`
+          <svg class="pshape" width="${W}" height="${H+PAD*2}" viewBox="0 0 ${W} ${H+PAD*2}">
+            <path d="${pathFor(topOf(pi),botOf(pi))}"
+              fill="var(--c-panel)" stroke="var(--c-dim)" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <div class="ptext" style="left:14px;right:14px;top:${PAD+14}px;height:${H-28}px">${esc(me.slips[pi])}</div>
+          <div class="pnum" style="left:10px;top:${PAD+4}px;display:${revealed?'block':'none'}">${pi+1}</div>`;
+        board.appendChild(el);
+        bindDrag(el,pi);
+      });
+      place();
+      puzzleCard.querySelector('#cls').addEventListener('click',()=>{
+        Audio_.click(); unregisterPuzzle(); closePuzzle();
+      });
+      puzzleCard.querySelector('#scatter').addEventListener('click',()=>{ Audio_.click(); build(); });
+      if(done) showDone();
+    };
+
+    if(!done) registerPuzzle(PID,()=>{ revealed=true; build(); });
+    puzzleOv.classList.add('on');
+    build();
+  },
+  solveSlips(){
+    const me=C(), f=S.flags;
+    f.slipsSolved=true; S.solved.slips=true; save();
+    me.slips.forEach((t,i)=>addClue(`紙片 ${i+1}`,t));
+    Audio_.musicBox(0.55);
+    this.render();
+    say('四張紙片接上了，每一道接縫都咬得剛剛好，從第一張一路連到最後一張。你忽然看懂自己剛剛排好的是什麼——那是一個人怎麼一步一步走到山上的。',{
+      after:()=>addHintLine('園區中央的旋轉木馬開始轉動了。')
+    });
+  },
+
+  carouselVoice(){
+    const me=C();
+    if(S.fragments.includes(me.given2)){
+      say('旋轉木馬還在轉。喇叭的雜訊裡什麼都沒有了。'); return;
+    }
+    Audio_.feedback(); Audio_.staticNoise(0.09);
+    say('你靠近旋轉木馬。喇叭再次響起沙沙的電流雜訊，音訊裡沒有人聲；畫面上浮現一行殘缺的字：',{
+      after:()=>{
+        /* 姓氏只留聲母，名的兩個字照真名字序顯示 */
+        addHintLine(`${me.initial}⋯⋯${me.real.slice(1)}`);
+        later(()=>{
+          Audio_.staticNoise(0.05);
+          S.flags.parkExit=true;
+          addFragment(me.given2);
+          save(); this.render();
+          addHintLine('這個名字……好像有點耳熟。');
+          addHintLine('姓氏的位置只剩一個注音聲母。旋轉木馬後方，通往森林的出口開了。');
+        },1800);
+      }
+    });
+  }
+};
+
+/* =========================================================
+   場景三：森林 — 姓氏石板 + 選字門
+   ========================================================= */
+const SURNAMES=['王','蔡','周','林'];
+SCENES.forest = {
+  label:'森林', bodyClass:'forest',
+  enter(){
+    resetNarrationClick();
+    Audio_.wind();
+    startGlitch(S.flags.surnameFound?GLITCH_NEAR:GLITCH_FAR);
+    if(!S.flags.surnameFound) registerPuzzle('surname',()=>this.render());
+    this.render();
+    if(!S.flags.seenForest){
+      S.flags.seenForest=true; save();
+      this.describe();
+    } else {
+      say('森林。風還在吹。');
+    }
+    renderInv();
+  },
+  exit(){ Audio_.stop('wind'); stopGlitch(); },
+  describe(){
+    say('高大的樹，地面是鬆軟的泥土，背景是樹葉沙沙聲與零星的風。色彩幾乎褪盡。你的身影在畫面上變得比前兩關清晰，而周圍的童話元素越來越淡。');
+  },
+  render(){
+    const f=S.flags, me=C();
+    /* 看過答案：正確的石板打上框，仍要玩家自己點 */
+    const rv=S.revealed.surname && !f.surnameFound;
+    const stones=SURNAMES.map((sn,i)=>{
+      const done=f.surnameFound;
+      const framed=sn===me.surname && (done||rv);
+      return `<g class="hot ${done&&sn===me.surname?'':'pulse'}" data-act="stone" data-sn="${sn}"
+          transform="translate(${90+i*200},130)">
+        <path d="M0 120 L0 34 Q0 6 34 6 Q68 6 68 34 L68 120 Z"
+          fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="34" y="78" font-size="36" text-anchor="middle" fill="var(--c-text)"
+          font-family="var(--serif)">${sn}</text>
+        ${framed?`<rect x="-6" y="0" width="80" height="126" fill="none"
+          stroke="var(--c-glow)" stroke-width="2" stroke-dasharray="5 4"/>`:''}
+      </g>`;
+    }).join('');
+    const tree=`<g class="hot" data-act="tree" transform="translate(800,120)">
+        <rect x="24" y="80" width="22" height="80" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        <ellipse cx="35" cy="62" rx="48" ry="40" fill="var(--c-primary2)" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="35" y="178" font-size="11" text-anchor="middle" fill="var(--c-dim)">刻著字的樹</text>
+      </g>`;
+    const door=f.surnameFound?`<g class="hot pulse" data-act="door" transform="translate(400,300)">
+        <rect x="0" y="0" width="100" height="120" rx="4" fill="#000" stroke="var(--c-glow)" stroke-width="2"/>
+        <circle cx="84" cy="62" r="4" fill="var(--c-glow)"/>
+        <text x="50" y="140" font-size="12" text-anchor="middle" fill="var(--c-dim)">門</text>
+      </g>`:'';
+    /* 回遊樂園：森林不是單行道，隨時可以退回上一個場景 */
+    const back=`<g class="hot" data-act="back" transform="translate(40,330)">
+        <ellipse cx="0" cy="0" rx="24" ry="40" fill="#000" stroke="var(--c-text)" stroke-width="2"/>
+        <text x="0" y="56" font-size="11" text-anchor="middle" fill="var(--c-dim)">回遊樂園</text>
+      </g>`;
+    stage.innerHTML=`<svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMid meet">
+      ${stones}${tree}${door}${back}
+    </svg>`;
+    stage.querySelectorAll('[data-act]').forEach(g=>g.addEventListener('click',()=>this.act(g.dataset)));
+  },
+
+  act(d){
+    const me=C(), f=S.flags; Audio_.click();
+    if(d.act==='tree'){
+      say('樹皮上刻著一個姓氏，旁邊是一道和你一樣高大的刻痕。',{
+        after:()=>addHintLine(`刻著的字是「${me.surname}」。`)
+      });
+      addClue('刻著字的樹',`樹皮上的姓氏：${me.surname}`);
+      return;
+    }
+    if(d.act==='door'){ this.openDoor(); return; }
+    if(d.act==='back'){ transitionTo('park'); return; }
+    if(d.act==='stone'){
+      if(f.surnameFound){
+        if(d.sn===me.surname){ say(`刻著「${me.surname}」的石板。你已經拿回它了。`); }
+        else{ say(`刻著「${d.sn}」的石板。上面是另一個人的生平片段。`); }
+        return;
+      }
+      if(d.sn===me.surname){ this.foundSurname(); }
+      else{
+        noteFail('surname'); Audio_.reject();
+        const other=CHAR_ORDER.map(k=>CHARACTERS[k]).find(c=>c.surname===d.sn);
+        say(`你點了刻著「${d.sn}」的石板。石面上浮出一段不屬於你的生平：`,{
+          after:()=>addHintLine(other?other.bg:'一個比你更早掉下來的人。')
+        });
+      }
+    }
+  },
+
+  foundSurname(){
+    const me=C();
+    S.flags.surnameFound=true; S.solved.surname=true;
+    addFragment(me.surname); save();
+    unregisterPuzzle();
+    this.render(); renderInv();
+    say(`石板上的「${me.surname}」落進你手裡。`,{
+      after:()=>later(()=>this.darkness(),900)
+    });
+  },
+
+  /* ---- 黑暗中的質問（約五秒，無人聲） ---- */
+  darkness(){
+    document.body.className='scene-dark';
+    stage.innerHTML='';
+    Audio_.stop('wind'); Audio_.dread(5);
+    const qs=['你為什麼要離開？','離開這裡……還有地方回去嗎？','你忘了你本來打算做什麼嗎？'];
+    narration.innerHTML='';
+    narration.onclick=null;
+    qs.forEach((q,i)=>later(()=>{
+      const d=document.createElement('div');
+      d.style.cssText='font-family:var(--serif);font-size:17px;text-align:center;margin:6px 0;opacity:0;transition:opacity .9s';
+      d.textContent=q; narration.appendChild(d);
+      requestAnimationFrame(()=>d.style.opacity='1');
+    },i*1300));
+    later(()=>{
+      document.body.className='scene-forest';
+      Audio_.wind();
+      S.flags.doorUp=true; save();
+      startGlitch(GLITCH_NEAR);
+      resetNarrationClick();
+      this.render();
+      say('光回來了。前方浮現一道門，門前的空中散落著許多單字。');
+    },5200);
+  },
+
+  /* ---- 選字門 ---- */
+  openDoor(){
+    const me=C();
+    const pool=[];
+    CHAR_ORDER.forEach(k=>{
+      const c=CHARACTERS[k];
+      c.real.split('').forEach(ch=>{ if(!pool.includes(ch)) pool.push(ch); });
+      c.fairy.split('').forEach(ch=>{ if(!pool.includes(ch)) pool.push(ch); });
+    });
+    const spots=shuffle(pool).map((ch,i)=>({
+      ch,
+      x: 3 + (i%5)*17.5 + Math.random()*9,
+      y: 4 + Math.floor(i/5)*29 + Math.random()*16,
+      rot:(Math.random()*16-8).toFixed(1),
+      dur:(5+Math.random()*4).toFixed(1), del:(Math.random()*4).toFixed(1)
+    }));
+    let slots=[];
+    const draw=()=>{
+      const words=spots.map((s,i)=>`<span class="word" data-ch="${s.ch}"
+        style="left:${s.x}%;top:${s.y}%;rotate:${s.rot}deg;
+        animation:drift ${s.dur}s ease-in-out ${s.del}s infinite">${s.ch}</span>`).join('');
+      puzzleCard.innerHTML=`
+        <h2 style="text-align:center">門</h2>
+        <div class="doorLine">選擇你想要的名字，選擇你想過的生活。</div>
+        <div class="doorLine redline">面對或是遺忘</div>
+        <div id="wordField">${words}</div>
+        <div id="picked">${esc(slots.join(''))}</div>
+        <div class="btnrow" style="justify-content:center">
+          <button class="btn primary" id="ok" ${slots.length?'':'disabled'}>確認</button>
+          <button class="btn" id="redo" ${slots.length?'':'disabled'}>重選</button>
+          <button class="btn" id="cls">離開門前</button>
+        </div>`;
+      /* 上限三個字不寫出來：選滿之後再點就沒有反應 */
+      puzzleCard.querySelectorAll('.word').forEach(w=>w.addEventListener('click',()=>{
+        if(slots.length>=3) return;
+        slots.push(w.dataset.ch); Audio_.place(); draw();
+      }));
+      puzzleCard.querySelector('#redo').addEventListener('click',()=>{ slots=[]; Audio_.click(); draw(); });
+      puzzleCard.querySelector('#cls').addEventListener('click',()=>{
+        Audio_.click(); closePuzzle(); startGlitch(GLITCH_NEAR);
+      });
+      const ok=puzzleCard.querySelector('#ok');
+      if(ok && !ok.disabled) ok.addEventListener('click',()=>{ Audio_.click(); onConfirm(); });
+    };
+    /* 組不成任何一個名字：直接震動駁回，不跳「不會問第二次」的確認框 */
+    const isName=w=>CHAR_ORDER.some(k=>CHARACTERS[k].real===w || CHARACTERS[k].fairy===w);
+    const onConfirm=()=>{
+      if(isName(slots.join(''))){ confirmChoice(); return; }
+      Audio_.reject();
+      puzzleCard.classList.remove('shake'); void puzzleCard.offsetWidth;
+      puzzleCard.classList.add('shake');
+      setTimeout(()=>{ puzzleCard.classList.remove('shake'); slots=[]; draw(); },460);
+    };
+    const confirmChoice=()=>{
+      openModal(`
+        <p style="text-align:center;font-family:var(--serif);font-size:16px">門不會問你第二次。</p>
+        <div class="btnrow" style="justify-content:center">
+          <button class="btn primary" id="yes">確定</button>
+          <button class="btn" id="no">再想一下</button>
+        </div>`, card=>{
+        card.querySelector('#no').addEventListener('click',()=>{ Audio_.click(); closeModal(); });
+        card.querySelector('#yes').addEventListener('click',()=>{ Audio_.click(); closeModal(); judge(); });
+      });
+    };
+    const judge=()=>{
+      const word=slots.join('');
+      if(word===me.real){ stopGlitch(); closePuzzle(); endingA(); return; }
+      if(word===me.fairy){ stopGlitch(); closePuzzle(); endingB(); return; }
+      Audio_.reject();
+      /* 走到這裡的一定是別人的名字（亂拼的在確認前就被駁回了） */
+      const p=document.createElement('p'); p.className='sub';
+      p.style.cssText='text-align:center;margin-top:10px';
+      p.textContent='門沒有打開。「那不是你」';
+      puzzleCard.appendChild(p);
+      slots=[]; setTimeout(draw,1200);
+    };
+    startGlitch(GLITCH_DOOR);
+    puzzleOv.classList.add('on');
+    draw();
+  }
+};
+
+/* =========================================================
+   結局
+   ========================================================= */
+function markUnlocked(name){
+  S.unlocked=S.unlocked||{};
+  const arr=S.unlocked[S.char]||[];
+  if(!arr.includes(name)) arr.push(name);
+  S.unlocked[S.char]=arr; saveUnlocked(); save();
+}
+
+function endingA(){
+  const me=C();
+  S.ending='離開'; markUnlocked('離開');
+  Audio_.stopAll();
+  document.body.className='scene-forest';
+  sceneNameEl.textContent='';
+  charNameEl.textContent=me.real;
+  stage.innerHTML=`<svg viewBox="0 0 900 430"><g transform="translate(450,215)">
+      <rect x="-60" y="-120" width="120" height="240" fill="#000" stroke="var(--c-glow)" stroke-width="2"/>
+      <path d="M-55 -115 L55 -115 L55 115 L-55 115 Z" fill="#1b1a18"/>
+      ${[0,1,2,3,4,5].map(i=>`<path d="M${-55+i*18} -115 q6 60 -3 230" stroke="#3a3733" stroke-width="2" fill="none"/>`).join('')}
+    </g></svg>`;
+  const lines=[
+    '門認出了名字，緩緩打開。門後不是光，是坑洞的岩壁——粗糙、灰暗、坑坑巴巴，和你掉下來時看見的一樣。',
+    '畫面轉為坑底。你抬頭，看見另外三個人也站在那裡。四個人互相看著。這是你們第一次知道彼此長什麼樣子。'
+  ];
+  let i=0;
+  const next=()=>{
+    if(i<lines.length){
+      say(lines[i++]);
+      narration.onclick=()=>{ if(typing&&!typing.done){finishTyping();return;} next(); };
+      return;
+    }
+    narration.onclick=null;
+    openModal(`
+      <h2 style="text-align:center">結局：離開</h2>
+      <blockquote>車子還躺在旁邊，報廢了。訊號一格都沒有。<br>
+        你們四個人誰也沒先開口。<br>
+        山上很冷，天快亮了，路還是很長。<br>
+        但這次不是一個人走。</blockquote>
+      ${endingTail()}`, bindEndingTail);
+  };
+  next();
+}
+
+function endingB(){
+  const me=C();
+  S.ending='留下'; markUnlocked('留下');
+  Audio_.stopAll();
+  const steps=[
+    ()=>{
+      document.body.className='scene-forest';
+      say('門沒有打開，而是慢慢淡掉，像從來不存在。');
+      stage.innerHTML=`<svg viewBox="0 0 900 430"><g id="shrinkMe" transform="translate(450,230)">
+        <circle cx="0" cy="-40" r="26" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="2"/>
+        <rect x="-24" y="-10" width="48" height="76" rx="8" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+      </g></svg>`;
+    },
+    ()=>{
+      say('你的身形在畫面上逐漸縮小，顏色變得鮮豔。');
+      const g=document.getElementById('shrinkMe');
+      if(g){ g.style.transition='transform 2.6s ease'; g.setAttribute('transform','translate(450,250) scale(.45)'); }
+      document.body.className='scene-village';
+    },
+    ()=>{
+      say('畫面右上角的童話名開始褪色，一個字一個字變淡。');
+      const t=me.fairy.split('');
+      charNameEl.innerHTML=t.map((c,i)=>`<span style="transition:opacity 1.4s ${i*0.8}s">${c}</span>`).join('');
+      requestAnimationFrame(()=>{
+        charNameEl.querySelectorAll('span').forEach(s=>s.style.opacity='0');
+      });
+    },
+    ()=>{
+      charNameEl.textContent='';
+      Audio_.musicBox(0.62);
+      say('完全褪成空白後，鏡頭拉遠，回到村莊。村莊裡多了第五間動物房子，門口掛著一塊空白名牌。');
+      stage.innerHTML=`<svg viewBox="0 0 900 430">
+        ${[0,1,2,3,4].map(i=>`<g transform="translate(${50+i*170},140)">
+          <rect x="0" y="30" width="118" height="84" rx="9" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>
+          <path d="M-9 32 L59 -6 L127 32 Z" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+          <rect x="30" y="120" width="58" height="20" rx="3" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="1.4"/>
+          ${i<4?`<text x="59" y="134" font-size="13" text-anchor="middle" font-family="var(--serif)">${CHARACTERS[ANIMALS[ANIMAL_KEYS[i]].owner].fairy}</text>`:''}
+          ${i===4?`<rect x="44" y="60" width="30" height="54" rx="4" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2"/>`:''}
+        </g>`).join('')}
+      </svg>`;
+    },
+    ()=>{
+      say('從窗戶裡看到，裡面有一個嬌小的、穿著鮮豔衣服的身影，隨著音樂盒的旋律輕輕擺動。聽得見的只有那段走音的旋律。');
+      stage.innerHTML=`<svg viewBox="0 0 900 430"><g transform="translate(450,200)">
+        <rect x="-120" y="-110" width="240" height="240" rx="8" fill="var(--c-panel)" stroke="var(--c-text)" stroke-width="3"/>
+        <rect x="-96" y="-86" width="192" height="192" fill="var(--c-bg)"/>
+        <g class="bob"><circle cx="0" cy="-10" r="26" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>
+          <circle cx="-9" cy="-14" r="3" fill="var(--c-text)"/><circle cx="9" cy="-14" r="3" fill="var(--c-text)"/>
+          <path d="M-10 -2 Q0 6 10 -2" fill="none" stroke="var(--c-text)" stroke-width="2"/>
+          <rect x="-22" y="20" width="44" height="58" rx="7" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/></g>
+      </g></svg>`;
+    },
+    ()=>{
+      say('村莊廣場的天空落下一個新的身影——下一個掉進這個世界的人。你和其他村民一起歡迎新客人的到來。');
+      stage.innerHTML=`<svg viewBox="0 0 900 430">
+        <g transform="translate(450,120)">
+          <rect x="-22" y="-40" width="44" height="70" rx="8" fill="#55504a" stroke="var(--c-text)" stroke-width="2"/>
+          <circle cx="0" cy="-58" r="20" fill="#6b645c" stroke="var(--c-text)" stroke-width="2"/>
+        </g>
+        ${[0,1,2,3].map(i=>`<g transform="translate(${300+i*100},300)"><g class="bob">
+          <circle cx="0" cy="0" r="16" fill="var(--c-primary3)" stroke="var(--c-text)" stroke-width="2"/>
+          <circle cx="-5" cy="-3" r="2" fill="var(--c-text)"/><circle cx="5" cy="-3" r="2" fill="var(--c-text)"/>
+          <path d="M-6 5 Q0 11 6 5" fill="none" stroke="var(--c-text)" stroke-width="1.8"/>
+          <rect x="-13" y="20" width="26" height="36" rx="5" fill="var(--c-primary)" stroke="var(--c-text)" stroke-width="2"/>
+        </g></g>`).join('')}
+      </svg>`;
+    },
+    ()=>{
+      say('你們一起說道：歡迎來到童話世界！');
+      const svg=stage.querySelector('svg');
+      if(svg){
+        const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x','450'); t.setAttribute('y','400'); t.setAttribute('font-size','19');
+        t.setAttribute('text-anchor','middle'); t.setAttribute('fill','var(--c-text)');
+        t.setAttribute('font-family','var(--serif)');
+        t.textContent='歡迎來到童話世界';
+        svg.appendChild(t);
+      }
+    },
+    ()=>{
+      narration.onclick=null;
+      openModal(`
+        <h2 style="text-align:center">結局：留下</h2>
+        <p class="sub" style="text-align:center">名牌是空白的。下一個掉下來的人會住進去。</p>
+        ${endingTail()}`, bindEndingTail);
+    }
+  ];
+  let i=0;
+  const next=()=>{
+    if(i>=steps.length) return;
+    steps[i++]();
+    narration.onclick=()=>{
+      if(typing&&!typing.done){ finishTyping(); return; }
+      setTimeout(next,100);
+    };
+    if(i>=steps.length-1) return;
+  };
+  next();
+}
+
+function endingTail(){
+  const u=S.unlocked||{};
+  const rows=CHAR_ORDER.map(k=>{
+    const c=CHARACTERS[k], got=u[k]||[];
+    return `<div style="font-size:13px;color:var(--c-dim);margin:2px 0">
+      ${c.fairy}（${c.real}）：${got.length?got.join('、'):'未玩'}</div>`;
+  }).join('');
+  return `
+    <p class="sub" style="text-align:center;margin-top:14px">
+      角色：${C().fairy}（${C().real}）</p>
+    <div style="margin:14px 0">${rows}</div>
+    <div class="btnrow" style="justify-content:center">
+      <button class="btn primary" id="backDoor">回到門前</button>
+      <button class="btn" id="restart">從頭開始</button>
+    </div>
+    <div class="resline">如果你也在難熬的日子裡——1925 安心專線（24 小時）</div>`;
+}
+function bindEndingTail(card){
+  card.querySelector('#backDoor').addEventListener('click',()=>{
+    Audio_.click(); closeModal();
+    Audio_.stopAll();   /* 留下結局的音樂盒不能跟著回到森林 */
+    S.ending=null; save();
+    charNameEl.textContent=C().fairy;
+    transitionTo('forest');
+    setTimeout(()=>{ if(SCENES.forest.openDoor) SCENES.forest.openDoor(); },700);
+  });
+  card.querySelector('#restart').addEventListener('click',()=>{
+    Audio_.click(); closeModal(); clearSave();
+    Audio_.stopAll();
+    narration.innerHTML=''; stage.innerHTML=''; invBody.classList.remove('open');
+    charNameEl.textContent='';
+    document.body.className='scene-village';
+    showTitle();
+  });
+}
+
+/* 散落單字的微幅飄動（點擊判定區固定） */
+const driftStyle=document.createElement('style');
+driftStyle.textContent=`@keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(2px,-3px)}}`;
+document.head.appendChild(driftStyle);
+
+/* ---------- 啟動 ---------- */
+showTitle();
+</script>
+</body>
+</html>
